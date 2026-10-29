@@ -214,7 +214,7 @@ impl BlockedRule {
 // counts are added, as `update`'s first call would. A count that crosses 2^30 inside one
 // call is halved at the cell's next update instead of part way through.
 impl CountedRayModel for VoteModel {
-    fn apply_counts(&mut self, cell: &mut Votes, hits: u32, misses: u32) {
+    fn apply_counts(&self, cell: &mut Votes, hits: u32, misses: u32) {
         debug_assert!(hits <= 1 << 20 && misses <= 1 << 20);
         let mut free = cell.misses & !UPDATED;
         if cell.hits >= HALVE_AT || free >= HALVE_AT {

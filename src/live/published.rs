@@ -481,3 +481,51 @@ where
     dirty.clear();
     Ok(stats)
 }
+
+/// `publish_dirty` with the changed chunks copied on up to `threads` threads. The chunks
+/// are committed in the same order and under the same single write lock.
+pub(crate) fn publish_dirty_parallel<Cell, F>(
+    dirty: &mut super::store::DirtySet,
+    index: &PublishedIndex<Cell>,
+    threads: usize,
+    snapshot: F,
+) -> Result<PublishStats, LiveError>
+where
+    Cell: Send + Sync,
+    F: Fn(ChunkKey) -> Result<PublishedChunk<Cell>, LiveError> + Sync,
+{
+    if threads <= 1 || dirty.len() < 2 * threads {
+        return publish_dirty(dirty, index, snapshot);
+    }
+    let started = Instant::now();
+    let mut keys: Vec<ChunkKey> = dirty.keys().collect();
+    keys.sort_unstable();
+    let per_part = keys.len().div_ceil(threads);
+    let snapshot = &snapshot;
+    let parts: Vec<Result<Vec<_>, LiveError>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = keys
+            .chunks(per_part)
+            .map(|part| {
+                scope.spawn(move || {
+                    part.iter()
+                        .map(|&key| Ok((key, Arc::new(snapshot(key)?))))
+                        .collect::<Result<Vec<_>, LiveError>>()
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| match handle.join() {
+                Ok(part) => part,
+                Err(panic) => std::panic::resume_unwind(panic),
+            })
+            .collect()
+    });
+    let mut prepared = Vec::with_capacity(keys.len());
+    for part in parts {
+        prepared.extend(part?);
+    }
+    let stats = index.commit(prepared, started)?;
+    dirty.clear();
+    Ok(stats)
+}

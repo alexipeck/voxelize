@@ -113,6 +113,39 @@ where
         Some(&self.slots[slot as usize])
     }
 
+    /// The slot of `chunk`, created empty if new; `None` once the store holds u32::MAX chunks.
+    pub(crate) fn slot_of(&mut self, chunk: ChunkKey) -> Option<u32> {
+        if let Some(&slot) = self.index.get(&chunk) {
+            return Some(slot);
+        }
+        if self.slots.len() >= u32::MAX as usize {
+            return None;
+        }
+        let slot = self.slots.len() as u32;
+        self.slots.push(WorkingChunk::new(self.threshold));
+        self.index.insert(chunk, slot);
+        Some(slot)
+    }
+
+    /// The chunks in `slots` (ascending, no repeats), mutable at once.
+    pub(crate) fn chunks_mut(&mut self, slots: &[u32]) -> Vec<&mut WorkingChunk<Cell, SIDE>> {
+        let mut wanted = slots.iter().copied().peekable();
+        self.slots
+            .iter_mut()
+            .enumerate()
+            .filter_map(|(slot, chunk)| {
+                (wanted.peek() == Some(&(slot as u32))).then(|| {
+                    wanted.next();
+                    chunk
+                })
+            })
+            .collect()
+    }
+
+    pub(crate) fn add_observed(&mut self, count: u64) {
+        self.observed_cells = self.observed_cells.saturating_add(count);
+    }
+
     pub(crate) fn forget_cells(&mut self, count: u64) {
         self.observed_cells = self.observed_cells.saturating_sub(count);
     }

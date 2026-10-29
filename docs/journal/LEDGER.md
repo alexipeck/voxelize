@@ -260,3 +260,13 @@ Continuation of the 18:42 entry above.
 
 - **decision** — The user: "Commit it". The prototype goes in as one commit on `live`: `src/live/scan.rs`, the `votes.rs`, `ray.rs` and `mod.rs` changes, README, plan D15, legend and this ledger. `bench-results/` stays out (untracked). Not pushed.
 - **test** — Before committing: fmt, clippy `-D warnings`, `cargo +1.95.0 check --all-targets`, 59 unit + 1 integration tests pass. The working tree held only this session's changes; `live` matched `origin/live` at 5be47ec.
+
+### 21:45 · Scan timing, chunk-parallel merge and threaded publishing; the forest numbers
+`session 776d99f4` (run from the UAV repository; see its `docs/journal/LEDGER.md`, 28 Oct) · `live` @ `a558c85`
+
+- **change** — `ScanTiming` and `scan_timing()`; the merge made chunk-parallel (`merge_scans`: store slots found in first-touch order on the calling thread, each chunk merged by one thread in slice order, straight into the chunk with `with_local`); `CountedRayModel` requires `Sync` and `apply_counts` takes `&self`; `publish_threads` (`publish_dirty_parallel`: chunks copied on N threads, committed in the same order under one lock); store `slot_of`, `chunks_mut`, `add_observed`. README and plan D15 updated.
+- **test** — 59 unit + 1 integration tests: scan maps and statistics still identical to per-ray on 1/3/8 threads, now with `publish_threads`; clippy `-D warnings`; `cargo +1.95.0 check --all-targets`.
+- **test** — Through the UAV `flight` crate, synthetic JT128 in a forest (60 m, 107 visits a ray, 5 a voxel), 0.2 m. Apple M4: per-ray 113 ms a sweep; one thread 74 (merge 19.4 before the parallel merge, 10.9 after); four threads 28.5, publish 3.0. ROCK 5T, four A76: per-ray 431 ms a sweep; four threads 113 (count 96, merge 17), publish 17 a period. Counting scales 2.8 times over four A76 cores.
+- **claim** — The largest remaining costs are the walk's division per step (about 10 ns a visit on an A76) and counting into chunk blocks (about 8 ns a visit over a flat array on an A76), then publishing's copy of every changed chunk (about 100 MB a period at 0.2 m). A faster walk changes the tie rules; that is the maintainer's decision.
+- **note** — Nothing committed since a558c85.
+- **decision** — The user: "Yes, you may commit these changes." The changes since a558c85 go in as one commit on `live`: `ScanTiming`, the chunk-parallel merge, `publish_threads`, the store helpers, README, plan D15 and this ledger. `bench-results/` stays untracked. Not pushed. Checks re-run first: fmt, clippy `-D warnings`, `cargo +1.95.0 check --all-targets`, 59 unit + 1 integration tests pass.

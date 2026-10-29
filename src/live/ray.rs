@@ -5,8 +5,8 @@ use super::dda::{GridRay, RayCellRole, walk};
 use super::error::LiveError;
 use super::geometry::{VoxelGeometry, chunk_and_local};
 use super::model::RayUpdateModel;
-use super::published::{PublishedIndex, SceneReader, publish_dirty};
-use super::scan::ScanAccumulator;
+use super::published::{PublishedIndex, SceneReader, publish_dirty, publish_dirty_parallel};
+use super::scan::{ScanAccumulator, ScanTiming};
 use super::stats::{BatchStats, InsertStats, PublishStats, SceneMemoryStats};
 use super::store::{CellTouch, ChunkStore, DirtySet};
 use super::{RangeClass, RangeFilter};
@@ -29,6 +29,7 @@ pub struct RaySceneWriter<M: RayUpdateModel, const SIDE: usize = 16> {
     published: Arc<PublishedIndex<M::Cell>>,
     // Scan accumulators for `insert_scan_from_source`, one per thread, kept between scans.
     pub(super) scan: Vec<ScanAccumulator<SIDE>>,
+    pub(super) scan_timing: ScanTiming,
 }
 
 impl<M: RayUpdateModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
@@ -52,6 +53,7 @@ impl<M: RayUpdateModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
             dirty: DirtySet::new(),
             published,
             scan: Vec::new(),
+            scan_timing: ScanTiming::default(),
         };
         Ok((writer, reader))
     }
@@ -116,6 +118,20 @@ impl<M: RayUpdateModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
         }
         let store = &self.store;
         publish_dirty(&mut self.dirty, &self.published, |key| {
+            store.to_published(key).ok_or(LiveError::MissingDirtyChunk)
+        })
+    }
+
+    /// `publish` with the changed chunks copied on up to `threads` threads. Same result;
+    /// the copy is most of a publish once a scan touches thousands of chunks.
+    pub fn publish_threads(&mut self, threads: usize) -> Result<PublishStats, LiveError> {
+        if self.pass_end {
+            let model = &mut self.model;
+            self.store
+                .end_pass(self.dirty.keys(), |cell| model.pass_end(cell));
+        }
+        let store = &self.store;
+        publish_dirty_parallel(&mut self.dirty, &self.published, threads, |key| {
             store.to_published(key).ok_or(LiveError::MissingDirtyChunk)
         })
     }

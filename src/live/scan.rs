@@ -1,12 +1,13 @@
 use std::collections::HashMap;
 
+use super::chunk::WorkingChunk;
 use super::dda::{GridRay, RayCellContext, RayCellRole, walk};
 use super::error::LiveError;
-use super::geometry::{ChunkKey, VoxelGeometry, voxel_from_chunk};
+use super::geometry::{ChunkKey, VoxelGeometry};
 use super::model::RayUpdateModel;
 use super::ray::{RaySceneWriter, attach_stats, segment_length};
 use super::stats::BatchStats;
-use super::store::{CellTouch, ChunkStore, DirtySet};
+use super::store::{ChunkStore, DirtySet};
 use super::{RangeClass, RangeFilter};
 
 /// Rays counted before the counts are added to the map. A larger call is split into
@@ -17,11 +18,25 @@ pub const SCAN_BATCH_RAYS: usize = 1 << 20;
 // chunks are found through a hash map instead.
 const MAX_TABLE_SLOTS: i64 = 1 << 22;
 
+/// Where the last `insert_scan_from_source` call spent its time, summed over its batches.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ScanTiming {
+    /// Counting the rays' events: wall time, all threads together.
+    pub count_ns: u64,
+    /// Adding the counts to the map, on the calling thread.
+    pub merge_ns: u64,
+    /// Chunk blocks counted into, once per thread that touched each.
+    pub blocks: u64,
+    /// Voxels written to the map, once per thread that counted each.
+    pub voxels: u64,
+}
+
 /// A ray model whose result depends only on how many hit and free events a cell gets,
-/// not on their order, so a scan's events can be counted first and applied once.
-pub trait CountedRayModel: RayUpdateModel {
+/// not on their order, so a scan's events can be counted first and applied once. It is
+/// shared by the merging threads, so `apply_counts` takes `&self`.
+pub trait CountedRayModel: RayUpdateModel + Sync {
     /// Applies `hits` hit events and `misses` free events to `cell` at once.
-    fn apply_counts(&mut self, cell: &mut Self::Cell, hits: u32, misses: u32);
+    fn apply_counts(&self, cell: &mut Self::Cell, hits: u32, misses: u32);
 }
 
 impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
@@ -38,15 +53,16 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
     }
 
     /// `insert_scan_from_source` with the rays split into `threads` contiguous slices,
-    /// each counted on its own thread. The slices are then added to the map in order on
-    /// the calling thread, so the map has one writer and the result does not depend on
-    /// the thread count.
+    /// each counted on its own thread, and the counts added to the map on up to `threads`
+    /// threads, each chunk by one thread in slice order. The result does not depend on the
+    /// thread count.
     pub fn insert_scan_from_source_threads(
         &mut self,
         source: [f64; 3],
         hits: &[[f64; 3]],
         threads: usize,
     ) -> Result<BatchStats, LiveError> {
+        self.scan_timing = ScanTiming::default();
         if self.max_chunks.is_some() {
             return self.insert_rays_from_source(source, hits);
         }
@@ -67,6 +83,7 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
         for batch in hits.chunks(SCAN_BATCH_RAYS) {
             let per_slice = batch.len().div_ceil(threads).max(1);
             let mut parts = Vec::with_capacity(threads);
+            let counting = std::time::Instant::now();
             if threads == 1 {
                 parts.push(self.scan[0].accumulate(&ray, source, batch));
             } else {
@@ -88,25 +105,36 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
                     }
                 });
             }
+            let merging = std::time::Instant::now();
+            self.scan_timing.count_ns += (merging - counting).as_nanos() as u64;
             // Slices go into the map in ray order. After a failed ray, as in the per-ray
             // path, nothing later is applied.
+            let counted = parts.len();
             let mut failure = None;
-            let mut over_capacity = false;
-            for (index, (part, error)) in parts.into_iter().enumerate() {
-                let scan = &mut self.scan[index];
-                if failure.is_some() || over_capacity {
-                    scan.discard();
-                    continue;
-                }
+            let mut merged = 0;
+            for (part, error) in parts {
                 add_ray_counts(&mut stats, part);
-                over_capacity = scan.merge_into(
-                    &mut self.store,
-                    &mut self.dirty,
-                    &mut self.model,
-                    &mut stats,
-                );
-                failure = error;
+                merged += 1;
+                if error.is_some() {
+                    failure = error;
+                    break;
+                }
             }
+            let (scans, skipped) = self.scan.split_at_mut(merged);
+            for scan in &mut skipped[..counted - merged] {
+                scan.discard();
+            }
+            self.scan_timing.blocks += scans.iter().map(|s| s.keys.len() as u64).sum::<u64>();
+            let (over_capacity, voxels) = merge_scans(
+                scans,
+                &mut self.store,
+                &mut self.dirty,
+                &self.model,
+                threads,
+                &mut stats,
+            );
+            self.scan_timing.voxels += voxels;
+            self.scan_timing.merge_ns += merging.elapsed().as_nanos() as u64;
             if over_capacity {
                 return Err(LiveError::PartialUpdate { stats });
             }
@@ -115,6 +143,11 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
             }
         }
         Ok(stats)
+    }
+
+    /// Timing of the last `insert_scan_from_source` call; zero after a fallback call.
+    pub fn scan_timing(&self) -> ScanTiming {
+        self.scan_timing
     }
 }
 
@@ -304,51 +337,6 @@ impl<const SIDE: usize> ScanAccumulator<SIDE> {
         (stats, None)
     }
 
-    /// Applies every counted voxel to the map once, block by block in first-touch order,
-    /// and leaves the accumulator empty. Returns true if the store ran out of chunk slots.
-    fn merge_into<M: CountedRayModel>(
-        &mut self,
-        store: &mut ChunkStore<M::Cell, SIDE>,
-        dirty: &mut DirtySet,
-        model: &mut M,
-        stats: &mut BatchStats,
-    ) -> bool {
-        let side = SIDE as i64;
-        let init = model.initial_cell();
-        let mut over_capacity = false;
-        for (index, chunk) in self.keys.iter().enumerate() {
-            let block = &mut self.counts[index * Self::CELLS..(index + 1) * Self::CELLS];
-            for (local, counts) in block.iter_mut().enumerate() {
-                if *counts == [0; 2] {
-                    continue;
-                }
-                let [hits, misses] = std::mem::take(counts);
-                if over_capacity {
-                    continue;
-                }
-                let key = voxel_from_chunk(*chunk, local as u16, side);
-                match store.with_voxel(key, None, init, |cell| {
-                    model.apply_counts(cell, hits, misses)
-                }) {
-                    CellTouch::Updated { chunk_key, newly } => {
-                        if newly {
-                            stats.newly_observed_cells += 1;
-                        }
-                        stats.hits_applied += u64::from(hits);
-                        stats.free_cell_updates += u64::from(misses);
-                        if dirty.mark(chunk_key) {
-                            stats.dirty_chunks += 1;
-                        }
-                    }
-                    CellTouch::OverCapacity => over_capacity = true,
-                }
-            }
-        }
-        self.keys.clear();
-        self.spill.clear();
-        over_capacity
-    }
-
     /// Drops the counts without applying them.
     fn discard(&mut self) {
         for index in 0..self.keys.len() {
@@ -357,6 +345,125 @@ impl<const SIDE: usize> ScanAccumulator<SIDE> {
         self.keys.clear();
         self.spill.clear();
     }
+}
+
+// One map chunk and the accumulator blocks that go into it.
+type MergeGroup<'a, Cell, const SIDE: usize> =
+    (&'a mut WorkingChunk<Cell, SIDE>, Vec<&'a mut [[u32; 2]]>);
+
+// Adds every accumulator's counts to the map. Store slots are found or created on this
+// thread in first-touch order; then each touched chunk goes to one of up to `threads`
+// threads, which applies the accumulators' counts for it in accumulator order. Each voxel
+// therefore gets its counts in the same order as a one-thread merge, and the map is the
+// same. Leaves the accumulators empty. Returns whether the store ran out of chunk slots
+// (at u32::MAX chunks) and the number of voxel writes.
+fn merge_scans<M: CountedRayModel, const SIDE: usize>(
+    scans: &mut [ScanAccumulator<SIDE>],
+    store: &mut ChunkStore<M::Cell, SIDE>,
+    dirty: &mut DirtySet,
+    model: &M,
+    threads: usize,
+    stats: &mut BatchStats,
+) -> (bool, u64) {
+    let cells = ScanAccumulator::<SIDE>::CELLS;
+    // (store slot, accumulator, block), sorted so each chunk's blocks are together and in
+    // accumulator order.
+    let mut work: Vec<(u32, usize, usize)> = Vec::new();
+    let mut over_capacity = false;
+    'chunks: for (index, scan) in scans.iter().enumerate() {
+        for (block, &chunk) in scan.keys.iter().enumerate() {
+            let Some(slot) = store.slot_of(chunk) else {
+                over_capacity = true;
+                break 'chunks;
+            };
+            if dirty.mark(chunk) {
+                stats.dirty_chunks += 1;
+            }
+            work.push((slot, index, block));
+        }
+    }
+    work.sort_unstable();
+    let mut slots: Vec<u32> = work.iter().map(|w| w.0).collect();
+    slots.dedup();
+    let init = model.initial_cell();
+    // newly observed, voxel writes, hits, misses
+    let mut totals = [0u64; 4];
+    {
+        // Each block's counts as its own slice, moved to the thread that merges its chunk.
+        let mut blocks: Vec<Vec<Option<&mut [[u32; 2]]>>> = scans
+            .iter_mut()
+            .map(|scan| {
+                let used = scan.keys.len() * cells;
+                scan.counts[..used].chunks_mut(cells).map(Some).collect()
+            })
+            .collect();
+        let mut groups = Vec::with_capacity(slots.len());
+        let mut entries = work.iter().peekable();
+        for chunk in store.chunks_mut(&slots) {
+            let slot = entries.peek().map(|w| w.0);
+            let mut list = Vec::new();
+            while let Some(&&(s, index, block)) = entries.peek()
+                && Some(s) == slot
+            {
+                list.extend(blocks[index][block].take());
+                entries.next();
+            }
+            groups.push((chunk, list));
+        }
+        // Blocks left behind when the store ran out of slots are dropped.
+        for block in blocks.iter_mut().flatten().flatten() {
+            block.fill([0; 2]);
+        }
+        let merge = |groups: &mut [MergeGroup<'_, M::Cell, SIDE>]| {
+            let mut totals = [0u64; 4];
+            for (chunk, list) in groups {
+                for block in list.iter_mut() {
+                    for (local, counts) in block.iter_mut().enumerate() {
+                        if *counts == [0; 2] {
+                            continue;
+                        }
+                        let [hits, misses] = std::mem::take(counts);
+                        chunk.with_local(local as u16, init, |cell, newly| {
+                            model.apply_counts(cell, hits, misses);
+                            totals[0] += u64::from(newly);
+                        });
+                        totals[1] += 1;
+                        totals[2] += u64::from(hits);
+                        totals[3] += u64::from(misses);
+                    }
+                }
+            }
+            totals
+        };
+        let parts = threads.clamp(1, groups.len().max(1));
+        if parts == 1 {
+            totals = merge(&mut groups);
+        } else {
+            let per_part = groups.len().div_ceil(parts);
+            let merge = &merge;
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = groups
+                    .chunks_mut(per_part)
+                    .map(|part| scope.spawn(move || merge(part)))
+                    .collect();
+                for handle in handles {
+                    match handle.join() {
+                        Ok(part) => (0..4).for_each(|i| totals[i] += part[i]),
+                        Err(panic) => std::panic::resume_unwind(panic),
+                    }
+                }
+            });
+        }
+    }
+    stats.newly_observed_cells += totals[0];
+    stats.hits_applied += totals[2];
+    stats.free_cell_updates += totals[3];
+    store.add_observed(totals[0]);
+    for scan in scans {
+        scan.keys.clear();
+        scan.spill.clear();
+    }
+    (over_capacity, totals[1])
 }
 
 // Index of `chunk` in the box's table. Wrapped differences compared unsigned: a chunk
@@ -480,7 +587,10 @@ mod tests {
                     .insert_scan_from_source_threads(source, &hits, threads)
                     .unwrap(),
             });
-            writer.publish().unwrap();
+            match threads {
+                None => writer.publish().unwrap(),
+                Some(threads) => writer.publish_threads(threads).unwrap(),
+            };
         }
         (cells(&reader), stats)
     }
