@@ -80,6 +80,9 @@ fn run_producer(
     cancel: Option<CancellationToken>,
 ) -> Result<()> {
     let mut reader = las::Reader::from_path(input)?;
+    let mut chunk = las::PointDataBuilder::new()
+        .for_header(reader.header())
+        .build();
 
     loop {
         if is_cancelled(&cancel) {
@@ -97,11 +100,9 @@ fn run_producer(
             Err(std::sync::mpsc::TryRecvError::Disconnected) => Vec::with_capacity(CHUNK_SIZE),
         };
 
-        for _ in 0..CHUNK_SIZE {
-            match reader.read_point()? {
-                Some(point) => buffer.push(point),
-                None => break,
-            }
+        reader.fill_points(CHUNK_SIZE as u64, &mut chunk)?;
+        for point in chunk.points() {
+            buffer.push(point?);
         }
 
         if buffer.is_empty() {

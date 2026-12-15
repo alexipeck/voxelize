@@ -30,8 +30,8 @@ name = "live_publication"
 harness = false
 
 [dependencies]
-anyhow = "1.0.102"
-clap = { version = "4.6.1", features = ["derive"] }
-las = { version = "0.9.11", features = ["laz"] }
-thiserror = "2.0.18"
-ctrlc = "3.5.1"
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+las = { version = "0.11.3", features = ["laz"] }
+thiserror = "2.0.21"
+ctrlc = "3.5.4"
