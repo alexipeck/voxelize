@@ -134,4 +134,35 @@ Each step is a small commit that builds and passes the tests (69 unit tests and 
 
 ## Results
 
-Nothing yet beyond the baseline above.
+Every figure here says where it was measured and whether it has been repeated. The desktop's memory was found unsound under load on 25 and 26 Dec, was set to a lower speed at a restart on 26 Dec at 16:27, and is being tested again. Until that test reports no wrong words, results from the desktop that depend on exact values are *preliminary*. The second machine was not reachable on 26 Dec.
+
+### File run
+
+**Built** (`5cbd6a6`): the engine switch (`voxelize_with_engine`, `--engine`), and the Pipefitter engine in `src/file_pipefitter.rs`.
+
+**Same grid** (desktop, preliminary): the test `both_engines_build_the_same_grid` compares the two engines' grids value for value, blocks read in sorted order, on 7 synthetic files (LAS and LAZ, point formats 0, 1, 3 and 6, from 0 to 120,000 points) at 3 voxel sizes, with and without counts, with and without a class filter. All equal. The test is shown to see order: with the points of each block fed in reverse (same points, other order) it fails at the first voxel.
+
+**Same file contents** (desktop, preliminary): on the forest plot (36,971,082 points in, 10,281,181 voxels out at 0.05 m), `compare_las` finds the same header figures and the same set of point records between the tool before the change, the hand-made engine after it, and the Pipefitter engine. Two runs of the unchanged tool also hold the same set in a different order.
+
+**Where the time goes** (desktop, one run before the restart, to be repeated): the Pipefitter engine built the grid in 7.68 s. Its own report:
+
+| Thread | Working | Waiting |
+|---|---|---|
+| Reader (reading and decompressing) | 7.65 s | 0.01 s held back by the pipeline |
+| `decode` stage, 1 worker | 1.47 s | 6.20 s waiting for input |
+| Grid thread (inserting) | 4.58 s | 3.10 s waiting for blocks |
+
+Reading and decompressing the LAZ file on one thread is the limit: that thread never waits, and both others wait for it. In the hand-made engine the same thread also decodes, so the new engine is faster by about the decode time and no more.
+
+**Time and memory:** a first comparison was cut short by the restart after three rounds and is not quoted. It will be run again when the machine is quiet (`scripts/bench_file.py`).
+
+### Live run
+
+Nothing yet.
+
+### Not yet repeated on a second machine
+
+1. That the unchanged tool gives a different file on each run (the same set of points in another order).
+2. `both_engines_build_the_same_grid`, and the same test on the forest plot (`VOXELAZ_TEST_CLOUD`).
+3. The file comparison of the three tools on the forest plot.
+4. Every timing.

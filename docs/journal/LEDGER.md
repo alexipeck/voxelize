@@ -285,3 +285,18 @@ Continuation of the 18:42 entry above.
 - **decision** — Design in `docs/pipefitter-integration.md`. File run: reader thread, a `decode` stage, ordered results, grid insert on the calling thread. Live run: the bursts stay scoped, except count, which is tried on a standing pool; a new optional `ScanPipeline` at the scan-after-scan level. Pipefitter sits behind an optional cargo feature and both engines stay selectable.
 - **claim** — Pipefitter gaps to confirm while integrating: no scoped run (checked: every item and closure is `'static`), no stage as the source under ordered results, no final state back from an ordered chain.
 - **note** — `perf record` could open no events on the desktop, so where the file run's time goes is not measured yet.
+
+### 16:40 · File run on Pipefitter: built, compared, first timings cut by a restart
+`session f7b6c0fc` · `pipefitter` @ `5cbd6a6` · [transcript](transcripts/2026-12-26--f7b6c0fc.jsonl)
+
+Continuation of the 16:04 entry above.
+
+- **change** — `5cbd6a6`: `FileEngine`, `voxelize_with_engine`, `--engine`; `src/file_pipefitter.rs` (reader thread, `decode` as a described ordered pipeline with an in-flight limit of 16 MiB, blocks of 8,192 points, grid filled on the calling thread); `pipeline.rs` split into `fill_grid` and `write_grid`; `VoxelizeError::Pipeline` under the feature. Pipefitter 0.1.0 from crates.io as an optional dependency.
+- **test** — Default build 71 unit + 2 + 1 tests, with `--features pipefitter` 75 + 2 + 1; clippy `-D warnings` and `cargo +1.95.0 check --all-targets` pass both ways. `cargo fmt --check` already failed at `664fbbb` on `src/live/scan.rs` (7 places) and is left as found.
+- **test** — `both_engines_build_the_same_grid` passes. With `coordinates.reverse()` added to `decode` it fails at voxel 0, so it does see order inside a block.
+- **deviation** — My first end-to-end test asserted more than 1,000 voxels for the filtered case and failed at 338. The tool was right: the test's generator gives values in [0, 0.5), and an independent count from the input also gives 338. The assertion is now that independent count.
+- **test** — Forest plot, 0.05 m, counts kept, desktop before the restart: `compare_las` reports the same 10,281,181 records and header figures, in a different order, for old binary against new threads engine, old against Pipefitter engine, and old against old.
+- **test** — One run of the Pipefitter engine with `VOXELIZE_REPORT`: 36,971,082 points in 4,514 blocks, grid built in 7.68 s; reader 7.65 s reading and 0.01 s held back; `decode` 1.47 s computing, 6.20 s waiting for input, 1 worker; grid thread 4.58 s inserting, 3.10 s waiting.
+- **claim** — LAZ decompression on the reader thread is the file run's limit, as the design expected. Moving decode off that thread is all this step can gain.
+- **test** — `scripts/bench_file.py`, cut by the restart at 16:27 after three full rounds: wall seconds baseline 12.3, 12.5, 11.3, 12.9; threads 11.0, 11.4, 10.9, 11.8; pipefitter 9.2, 14.8, 9.3. Peak memory 76 to 78, 78 to 79, 83 to 84 MiB. Not quotable: the machine was being prepared for the restart, and one Pipefitter run took 14.8 s for a reason not yet known.
+- **note** — After the restart the machine runs an hour-long memory test under load, so no timings until it ends. The second machine is switched off. The comparisons waiting for it are listed in `docs/pipefitter-integration.md`.
