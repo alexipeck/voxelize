@@ -270,3 +270,18 @@ Continuation of the 18:42 entry above.
 - **claim** — The largest remaining costs are the walk's division per step (about 10 ns a visit on an A76) and counting into chunk blocks (about 8 ns a visit over a flat array on an A76), then publishing's copy of every changed chunk (about 100 MB a period at 0.2 m). A faster walk changes the tie rules; that is the maintainer's decision.
 - **note** — Nothing committed since a558c85.
 - **decision** — The user: "Yes, you may commit these changes." The changes since a558c85 go in as one commit on `live`: `ScanTiming`, the chunk-parallel merge, `publish_threads`, the store helpers, README, plan D15 and this ledger. `bench-results/` stays untracked. Not pushed. Checks re-run first: fmt, clippy `-D warnings`, `cargo +1.95.0 check --all-targets`, 59 unit + 1 integration tests pass.
+
+## 2026-12-26
+
+### 16:04 · Pipefitter integration: reading, baseline and design
+`session f7b6c0fc` · `live` @ `664fbbb` · [transcript](transcripts/2026-12-26--f7b6c0fc.jsonl)
+
+- **note** — Task handed over from the UAV review session, quoting the user: "we have the global run for Voxelize and we have the live run, which I believe behave differently. Really, we should do integration for both of them." Branch `pipefitter` made from `live`.
+- **test** — Baseline at `664fbbb` on the desktop: `cargo test --all-features` passes, 69 unit + 1 integration.
+- **test** — File run at `664fbbb`, release build, one 382 MB LAZ forest plot (plot 19 of the Gollob et al. 2020 PLS set), 0.05 m, `--counts-as-intensity`: 11.0 s wall, 14.8 s user + 0.9 s system, 78 MiB peak, in each of two runs. The two outputs differ: 20,218,899 and 20,212,753 bytes, first difference at byte 428. Desktop only, and its memory is under suspicion, so this is to be repeated on a second machine.
+- **claim** — The difference is not a fault. `VoxelGrid::drain` walks `self.roots.drain()`, a `HashMap` seeded at random per map. The plan's §2 rule 7 already says outputs are compared as sets. So the handover's "byte-identical output file before and after" cannot be the test as stated.
+- **decision** — Equality for the file run is proven two ways instead: the two engines' grids compared exactly in one process, roots read in sorted order; and files compared as header plus point set. Sorting the roots at drain, which would make files repeatable, is left to the maintainer.
+- **claim** — The handover said `point.rs` starts two long-lived threads near lines 482 and 495. They are inside the test `publication_does_not_wait_for_a_snapshot_holder`. The library's only live-run threads are three scoped bursts: count and merge in `scan.rs`, publish in `published.rs`.
+- **decision** — Design in `docs/pipefitter-integration.md`. File run: reader thread, a `decode` stage, ordered results, grid insert on the calling thread. Live run: the bursts stay scoped, except count, which is tried on a standing pool; a new optional `ScanPipeline` at the scan-after-scan level. Pipefitter sits behind an optional cargo feature and both engines stay selectable.
+- **claim** — Pipefitter gaps to confirm while integrating: no scoped run (checked: every item and closure is `'static`), no stage as the source under ordered results, no final state back from an ordered chain.
+- **note** — `perf record` could open no events on the desktop, so where the file run's time goes is not measured yet.
