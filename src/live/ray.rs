@@ -6,7 +6,7 @@ use super::error::LiveError;
 use super::geometry::{VoxelGeometry, chunk_and_local};
 use super::model::RayUpdateModel;
 use super::published::{PublishedIndex, SceneReader, publish_dirty, publish_dirty_parallel};
-use super::scan::{ScanAccumulator, ScanTiming};
+use super::scan::{ScanAccumulator, ScanEngine, ScanTiming};
 use super::stats::{BatchStats, InsertStats, PublishStats, SceneMemoryStats};
 use super::store::{CellTouch, ChunkStore, DirtySet};
 use super::{RangeClass, RangeFilter};
@@ -31,6 +31,10 @@ pub struct RaySceneWriter<M: RayUpdateModel, const SIDE: usize = 16> {
     // Scan accumulators for `insert_scan_from_source`, one per thread, kept between scans.
     pub(super) scan: Vec<ScanAccumulator<SIDE>>,
     pub(super) scan_timing: ScanTiming,
+    pub(super) scan_engine: ScanEngine,
+    // The standing workers of `ScanEngine::Pool`, once a scan has used them.
+    #[cfg(feature = "pipefitter")]
+    pub(super) scan_pool: Option<super::scan_pool::ScanPool<SIDE>>,
 }
 
 impl<M: RayUpdateModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
@@ -56,6 +60,9 @@ impl<M: RayUpdateModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
             published,
             scan: Vec::new(),
             scan_timing: ScanTiming::default(),
+            scan_engine: ScanEngine::default(),
+            #[cfg(feature = "pipefitter")]
+            scan_pool: None,
         };
         Ok((writer, reader))
     }

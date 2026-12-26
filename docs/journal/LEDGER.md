@@ -300,3 +300,15 @@ Continuation of the 16:04 entry above.
 - **claim** — LAZ decompression on the reader thread is the file run's limit, as the design expected. Moving decode off that thread is all this step can gain.
 - **test** — `scripts/bench_file.py`, cut by the restart at 16:27 after three full rounds: wall seconds baseline 12.3, 12.5, 11.3, 12.9; threads 11.0, 11.4, 10.9, 11.8; pipefitter 9.2, 14.8, 9.3. Peak memory 76 to 78, 78 to 79, 83 to 84 MiB. Not quotable: the machine was being prepared for the restart, and one Pipefitter run took 14.8 s for a reason not yet known.
 - **note** — After the restart the machine runs an hour-long memory test under load, so no timings until it ends. The second machine is switched off. The comparisons waiting for it are listed in `docs/pipefitter-integration.md`.
+
+### 16:44 · Live run: the count burst on a standing Pipefitter pool
+`session f7b6c0fc` · `pipefitter` @ `db5ea5f` · [transcript](transcripts/2026-12-26--f7b6c0fc.jsonl)
+
+Continuation of the 16:40 entry above.
+
+- **change** — `ScanEngine { Scoped, Pool }` with `set_scan_engine`; `src/live/scan_pool.rs`, one Pipefitter stage in fixed mode with as many workers as the scan has slices, kept by the writer between scans; each slice's accumulator is moved to a worker and back; `insert_scan_shared` takes the hits in an `Arc`. Merge and publish unchanged. `persist::HEADER_LEN` made `pub(crate)` for a test.
+- **deviation** — The design put "measure what making the threads costs" (step 4) before the pool (step 5). The pool was built first, because no timing may be taken on the desktop until its memory test ends. The measurement still decides whether the pool is kept.
+- **test** — Default build 72 unit + 2 + 1 tests, with `--features pipefitter` 78 + 2 + 1; clippy `-D warnings` and `cargo +1.95.0 check --all-targets` pass both ways; `cargo fmt --check` reports the same 7 places in `scan.rs` as at `664fbbb` and none in new code. Desktop, during the memory test, so preliminary.
+- **test** — The pool gives the per-ray map and statistics for 4 configurations, 3 vote models, 1, 3 and 8 threads, with lent and with shared hits; the saved vote map is the same bytes after the header's time of saving; a writer switched between engines and thread counts mid-run ends with the same map; a two-batch scan of 1,052,577 rays is equal on both engines.
+- **test** — Teeth: with one ray dropped from each slice sent to the pool, 4 tests fail; with the batch offset held at 0, the two-batch test fails. Both changes reverted.
+- **deviation** — My saved-map test first asserted a file over 100,000 bytes and failed at 74,444. The file was right; the check is now that the saved voxel count equals the map's and the byte count equals what `save` reported.

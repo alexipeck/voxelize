@@ -158,7 +158,17 @@ Reading and decompressing the LAZ file on one thread is the limit: that thread n
 
 ### Live run
 
-Nothing yet.
+**Built:** the engine switch for the count burst (`ScanEngine`, `RaySceneWriter::set_scan_engine`) and the standing pool in `src/live/scan_pool.rs`. `Scoped` is today's code and stays the default. `Pool` keeps one Pipefitter stage of *n* workers alive between scans; each slice's accumulator travels to a worker and comes back. `insert_scan_shared` takes the hits in an `Arc`, so the pool does not have to copy them. Merge and publish are untouched.
+
+**Same scene** (desktop, preliminary):
+
+- `scan_insertion_matches_per_ray_insertion` now runs every engine. Maps and statistics equal per-ray insertion for 4 configurations, 3 vote models and 1, 3 and 8 threads, on the scoped threads, on the pool with lent hits and on the pool with shared hits.
+- `every_scan_engine_saves_the_same_map`: the file `live::persist::save` writes is the same bytes from every engine and from per-ray insertion. The time of saving in the header is the one field left out.
+- `a_writer_can_change_its_scan_engine_between_scans`: one writer goes through pool of 3, pool of 8, scoped, pool with one thread and pool of 2, and ends with the per-ray map.
+- `the_pool_counts_a_scan_of_more_than_one_batch`: a scan of 1,052,577 rays (two batches) gives the same map and statistics on both engines.
+- The tests are shown to see a difference. With one ray dropped from each slice sent to the pool, the four tests above fail. With the second batch counted from the wrong place, the last one fails.
+
+**Time per scan:** not measured yet. The order of the work changed here: the pool (step 5) was built before the cost of making threads was measured (step 4), because no timing may be taken on the desktop while its memory is being tested. Whether the pool is kept is still decided by the figures.
 
 ### Not yet repeated on a second machine
 
@@ -166,3 +176,4 @@ Nothing yet.
 2. `both_engines_build_the_same_grid`, and the same test on the forest plot (`VOXELAZ_TEST_CLOUD`).
 3. The file comparison of the three tools on the forest plot.
 4. Every timing.
+5. The live run's four "same scene" tests above.

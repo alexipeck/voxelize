@@ -47,7 +47,7 @@ use super::votes::{BlockedRule, VoteDecay, VoteModel, Votes, was_updated};
 /// The format version this build writes and reads.
 pub const FORMAT_VERSION: u16 = 1;
 const MAGIC: [u8; 8] = *b"VOXLMAP\0";
-const HEADER_LEN: usize = 104;
+pub(crate) const HEADER_LEN: usize = 104;
 const HEADER_BODY: usize = HEADER_LEN - 4;
 /// Chunk side of a loaded vote map and of every free prior.
 const SIDE: usize = 16;

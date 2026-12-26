@@ -18,6 +18,21 @@ pub const SCAN_BATCH_RAYS: usize = 1 << 20;
 // chunks are found through a hash map instead.
 const MAX_TABLE_SLOTS: i64 = 1 << 22;
 
+/// What carries the counting threads of `insert_scan_from_source_threads`. Every engine
+/// gives the same map and statistics.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ScanEngine {
+    /// Scoped threads, made for each call and lent the hits and the accumulators.
+    #[default]
+    Scoped,
+    /// A standing Pipefitter pool kept by the writer, started at the first call that
+    /// counts on more than one thread. Its workers cannot be lent anything, so a call
+    /// that takes its hits as a slice copies them once; `insert_scan_shared` does not.
+    #[cfg(feature = "pipefitter")]
+    Pool,
+}
+
 /// Where the last `insert_scan_from_source` call spent its time, summed over its batches.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ScanTiming {
@@ -66,7 +81,37 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
             self.scan_timing = ScanTiming::default();
             return self.insert_rays_from_source(source, hits);
         }
-        self.scan_inner(source, hits, threads, false)
+        self.scan_inner(source, hits, threads, false, None)
+    }
+
+    /// `insert_scan_from_source_threads` for hits the caller already holds in an `Arc`.
+    /// The same map and statistics; with `ScanEngine::Pool` the hits are shared with the
+    /// workers instead of copied.
+    #[cfg(feature = "pipefitter")]
+    pub fn insert_scan_shared(
+        &mut self,
+        source: [f64; 3],
+        hits: &std::sync::Arc<[[f64; 3]]>,
+        threads: usize,
+    ) -> Result<BatchStats, LiveError> {
+        if self.max_chunks.is_some() {
+            self.scan_timing = ScanTiming::default();
+            return self.insert_rays_from_source(source, hits);
+        }
+        self.scan_inner(source, hits, threads, false, Some(hits))
+    }
+
+    /// Chooses what carries the counting threads from the next call on.
+    pub fn set_scan_engine(&mut self, engine: ScanEngine) {
+        self.scan_engine = engine;
+        #[cfg(feature = "pipefitter")]
+        if engine != ScanEngine::Pool {
+            self.scan_pool = None;
+        }
+    }
+
+    pub fn scan_engine(&self) -> ScanEngine {
+        self.scan_engine
     }
 
     /// Rays from `source` to each of `ends` that met nothing: every voxel a ray crosses, its end's
@@ -83,15 +128,18 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
             self.scan_timing = ScanTiming::default();
             return Ok(BatchStats { input: ends.len() as u64, invalid: ends.len() as u64, ..BatchStats::default() });
         }
-        self.scan_inner(source, ends, threads, true)
+        self.scan_inner(source, ends, threads, true, None)
     }
 
+    // `shared` is `hits` in an `Arc`, when the caller has one; only the pool uses it.
+    #[cfg_attr(not(feature = "pipefitter"), allow(unused_variables))]
     fn scan_inner(
         &mut self,
         source: [f64; 3],
         hits: &[[f64; 3]],
         threads: usize,
         free_only: bool,
+        shared: Option<&std::sync::Arc<[[f64; 3]]>>,
     ) -> Result<BatchStats, LiveError> {
         self.scan_timing = ScanTiming::default();
         let mut stats = BatchStats {
@@ -110,11 +158,50 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
             free_range: self.free_range,
             free_only,
         };
+        // The pool's workers share the hits, copied once here when the caller lent a slice.
+        #[cfg(feature = "pipefitter")]
+        let pooled = (threads > 1 && self.scan_engine == ScanEngine::Pool).then(|| {
+            shared
+                .cloned()
+                .unwrap_or_else(|| std::sync::Arc::from(hits))
+        });
+        #[cfg(feature = "pipefitter")]
+        if pooled.is_some()
+            && self
+                .scan_pool
+                .as_ref()
+                .is_none_or(|pool| pool.workers() != threads)
+        {
+            self.scan_pool = Some(super::scan_pool::ScanPool::start(threads));
+        }
+        // Where the batch starts in `hits`, for the pool, which is given a range of them.
+        #[cfg(feature = "pipefitter")]
+        let mut batch_start = 0;
         for batch in hits.chunks(SCAN_BATCH_RAYS) {
             let per_slice = batch.len().div_ceil(threads).max(1);
             let mut parts = Vec::with_capacity(threads);
             let counting = std::time::Instant::now();
-            if threads == 1 {
+            #[cfg(feature = "pipefitter")]
+            let on_pool = match (&pooled, &mut self.scan_pool) {
+                (Some(hits), Some(pool)) => {
+                    let range = batch_start..batch_start + batch.len();
+                    batch_start = range.end;
+                    parts = pool.count(
+                        &mut self.scan[..threads],
+                        &ray,
+                        source,
+                        hits,
+                        range,
+                        per_slice,
+                    );
+                    true
+                }
+                _ => false,
+            };
+            #[cfg(not(feature = "pipefitter"))]
+            let on_pool = false;
+            if on_pool {
+            } else if threads == 1 {
                 parts.push(self.scan[0].accumulate(&ray, source, batch));
             } else {
                 std::thread::scope(|scope| {
@@ -190,7 +277,8 @@ fn add_ray_counts(total: &mut BatchStats, part: BatchStats) {
 }
 
 // What the per-ray path checks before it walks a ray.
-struct RayLimits {
+#[derive(Clone, Copy)]
+pub(super) struct RayLimits {
     geometry: VoxelGeometry,
     range: Option<RangeFilter>,
     cell_cap: u64,
@@ -266,7 +354,7 @@ impl<const SIDE: usize> ScanAccumulator<SIDE> {
     /// Counts the events of the rays from `source` to each of `hits`, with the per-ray
     /// path's checks and counters. Stops at a ray whose traversal fails, keeping that
     /// ray's events so far, as the per-ray path does.
-    fn accumulate(
+    pub(super) fn accumulate(
         &mut self,
         limits: &RayLimits,
         source: [f64; 3],
@@ -619,27 +707,79 @@ mod tests {
         cells
     }
 
-    // Each scan inserted then published; `threads` None is the per-ray path.
-    fn run(
+    // How a run puts its scans in.
+    #[derive(Clone, Copy, Debug)]
+    enum Path {
+        // One ray at a time.
+        PerRay,
+        // The scan path, its counting on scoped threads.
+        Scoped(usize),
+        // The scan path, its counting on the standing pool; the hits lent as a slice.
+        #[cfg(feature = "pipefitter")]
+        Pool(usize),
+        // The same, the hits handed over in an `Arc`.
+        #[cfg(feature = "pipefitter")]
+        PoolShared(usize),
+    }
+
+    // The scan path on every engine this build has.
+    fn scan_paths(threads: usize) -> Vec<Path> {
+        let paths = [
+            Path::Scoped(threads),
+            #[cfg(feature = "pipefitter")]
+            Path::Pool(threads),
+            #[cfg(feature = "pipefitter")]
+            Path::PoolShared(threads),
+        ];
+        paths.to_vec()
+    }
+
+    // Each scan inserted then published.
+    fn run_scene(
         config: &RaySceneConfig,
         model: VoteModel,
-        threads: Option<usize>,
-    ) -> (Vec<(VoxelKey, Votes)>, Vec<BatchStats>) {
+        path: Path,
+    ) -> (SceneReader<Votes>, Vec<BatchStats>) {
         let geometry = VoxelGeometry::new([0.1, -0.2, 0.05], 0.25).unwrap();
         let (mut writer, reader) = open_ray_scene(geometry, config, model).unwrap();
+        #[cfg(feature = "pipefitter")]
+        if matches!(path, Path::Pool(_) | Path::PoolShared(_)) {
+            writer.set_scan_engine(ScanEngine::Pool);
+        }
         let mut stats = Vec::new();
         for (source, hits) in scans() {
-            stats.push(match threads {
-                None => writer.insert_rays_from_source(source, &hits).unwrap(),
-                Some(threads) => writer
-                    .insert_scan_from_source_threads(source, &hits, threads)
-                    .unwrap(),
-            });
+            let (scan, threads) = match path {
+                Path::PerRay => (writer.insert_rays_from_source(source, &hits), None),
+                Path::Scoped(threads) => (
+                    writer.insert_scan_from_source_threads(source, &hits, threads),
+                    Some(threads),
+                ),
+                #[cfg(feature = "pipefitter")]
+                Path::Pool(threads) => (
+                    writer.insert_scan_from_source_threads(source, &hits, threads),
+                    Some(threads),
+                ),
+                #[cfg(feature = "pipefitter")]
+                Path::PoolShared(threads) => (
+                    writer.insert_scan_shared(source, &std::sync::Arc::from(hits), threads),
+                    Some(threads),
+                ),
+            };
+            stats.push(scan.unwrap());
             match threads {
                 None => writer.publish().unwrap(),
                 Some(threads) => writer.publish_threads(threads).unwrap(),
             };
         }
+        (reader, stats)
+    }
+
+    fn run(
+        config: &RaySceneConfig,
+        model: VoteModel,
+        path: Path,
+    ) -> (Vec<(VoxelKey, Votes)>, Vec<BatchStats>) {
+        let (reader, stats) = run_scene(config, model, path);
         (cells(&reader), stats)
     }
 
@@ -710,17 +850,105 @@ mod tests {
         ];
         for config in &configs {
             for model in models {
-                let reference = run(config, model, None);
+                let reference = run(config, model, Path::PerRay);
                 assert!(reference.0.len() > 10_000);
                 for threads in [1, 3, 8] {
-                    assert_eq!(
-                        run(config, model, Some(threads)),
-                        reference,
-                        "{threads} threads"
-                    );
+                    for path in scan_paths(threads) {
+                        assert_eq!(run(config, model, path), reference, "{path:?}");
+                    }
                 }
             }
         }
+    }
+
+    // The file `live::persist` writes from each engine's map is the same bytes, but for
+    // the time of saving in its header.
+    #[test]
+    fn every_scan_engine_saves_the_same_map() {
+        use crate::live::persist::{HEADER_LEN, MapHeader, SaveOptions, read_header, save};
+        let saved = |path: Path| {
+            let (reader, _) = run_scene(&RaySceneConfig::default(), VoteModel::default(), path);
+            let scratch = crate::test_support::Scratch::new("vmap");
+            let written = save(&scratch.0, &reader, &SaveOptions::default()).unwrap();
+            assert_eq!(written.voxels, cells(&reader).len() as u64);
+            let header = MapHeader {
+                saved_unix_ms: 0,
+                ..read_header(&scratch.0).unwrap()
+            };
+            let bytes = std::fs::read(&scratch.0).unwrap();
+            assert_eq!(bytes.len() as u64, written.bytes);
+            (format!("{header:?}"), bytes[HEADER_LEN..].to_vec())
+        };
+        let reference = saved(Path::PerRay);
+        assert!(reference.1.len() > 10_000, "{} bytes", reference.1.len());
+        for threads in [1, 3, 8] {
+            for path in scan_paths(threads) {
+                assert!(saved(path) == reference, "{path:?}");
+            }
+        }
+    }
+
+    // One writer whose engine and thread count change between scans: the pool is
+    // started, started again at another size, left for the scoped threads and taken up
+    // again.
+    #[cfg(feature = "pipefitter")]
+    #[test]
+    fn a_writer_can_change_its_scan_engine_between_scans() {
+        let config = RaySceneConfig::default();
+        let reference = run(&config, VoteModel::default(), Path::PerRay);
+        let geometry = VoxelGeometry::new([0.1, -0.2, 0.05], 0.25).unwrap();
+        let (mut writer, reader) = open_ray_scene(geometry, &config, VoteModel::default()).unwrap();
+        let steps = [
+            (ScanEngine::Pool, 3),
+            (ScanEngine::Pool, 8),
+            (ScanEngine::Scoped, 3),
+            (ScanEngine::Pool, 1),
+            (ScanEngine::Pool, 2),
+        ];
+        let mut stats = Vec::new();
+        for ((source, hits), (engine, threads)) in scans().into_iter().zip(steps) {
+            writer.set_scan_engine(engine);
+            assert_eq!(writer.scan_engine(), engine);
+            stats.push(
+                writer
+                    .insert_scan_from_source_threads(source, &hits, threads)
+                    .unwrap(),
+            );
+            writer.publish_threads(threads).unwrap();
+        }
+        assert_eq!((cells(&reader), stats), reference);
+    }
+
+    // A scan longer than one batch: the pool counts the second batch from where the
+    // first one ended.
+    #[cfg(feature = "pipefitter")]
+    #[test]
+    fn the_pool_counts_a_scan_of_more_than_one_batch() {
+        let mut lcg = Lcg(0xba7c4);
+        let source = [0.3, -0.4, 0.2];
+        let hits: Vec<[f64; 3]> = (0..SCAN_BATCH_RAYS + 4_001)
+            .map(|_| {
+                [
+                    source[0] + lcg.range(-1.5, 1.5),
+                    source[1] + lcg.range(-1.5, 1.5),
+                    source[2] + lcg.range(-1.5, 1.5),
+                ]
+            })
+            .collect();
+        let scene = |engine: ScanEngine| {
+            let geometry = VoxelGeometry::new([0.0; 3], 0.25).unwrap();
+            let (mut writer, reader) =
+                open_ray_scene(geometry, &RaySceneConfig::default(), VoteModel::default()).unwrap();
+            writer.set_scan_engine(engine);
+            let stats = writer
+                .insert_scan_from_source_threads(source, &hits, 3)
+                .unwrap();
+            writer.publish_threads(3).unwrap();
+            (cells(&reader), stats)
+        };
+        let scoped = scene(ScanEngine::Scoped);
+        assert_eq!(scoped.1.accepted, hits.len() as u64);
+        assert_eq!(scene(ScanEngine::Pool), scoped);
     }
 
     #[test]
