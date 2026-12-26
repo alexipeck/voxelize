@@ -353,7 +353,8 @@ where
 
 type Pipeline<const SIDE: usize> = Pipefitter<Work<SIDE>, ScanReport, String>;
 
-/// A writer fed through a pipeline. See the module's description.
+/// A writer fed through a pipeline. See the module's description. Dropping it without
+/// `finish` stops the stages and drops the writer with them.
 pub struct ScanPipeline<M: CountedRayModel, const SIDE: usize = 16> {
     writer: Shared<Option<RaySceneWriter<M, SIDE>>>,
     pipeline: Option<Pipeline<SIDE>>,
