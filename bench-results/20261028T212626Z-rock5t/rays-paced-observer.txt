@@ -1,0 +1,12 @@
+# bench_scan rays-paced-observer
+args=Args { mode: Rays, voxel: 0.2, rate: 500000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: true, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: Snapshot, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-paced-observer", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=405 fired_per_scan=51840 returns_per_scan=50199 scans_cast=30 cast_s=0.23
+cells_per_ray_mean=89.4 cells_per_ray_p95=203
+wall_s=5.31 scans=23 input=1153051 accepted=1153051 input_per_s=217191 accepted_per_s=217191
+cell_events=105833574 cell_events_per_s=19935003 free_events=104680523 hit_events=1153051 newly_observed=1742161
+scan_ingest_ms p50=224.93 p99=244.64 max=244.64 late_scans=22 max_lag_ms=2894.6
+publish count=23 chunks_per_publish=774 ms p50=5.210 p95=7.543 p99=7.558 max=7.558
+cpu_s writer=5.29 producer=0.01 observer=1.71 process=7.01 writer_busy=0.997 process_core_equivalents=1.320
+memory rss_mb=61.3 hwm_mb=66.0 working_chunks=1008 observed_cells=1742161 est_working_mb=12.2 est_published_mb=12.4 generation=23
+observer mode=Snapshot cycles=27 lookups=26999622 lookups_per_s=15801481 known_fraction=0.116 snapshot_ms p50=0.11 p99=0.18 age_ms p50=120.5 max=218.7
+row: | rays-paced-observer | Rays | 0.2 | true | 0.22 | 89 | 19.9 | 1.00 | 7.56 | 22 | 61 | 15.8 |

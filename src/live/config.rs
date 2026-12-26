@@ -134,6 +134,9 @@ pub struct RaySceneConfig {
     pub range: Option<RangeFilter>,
     pub max_chunks: Option<u64>,
     pub max_cells_per_ray: Option<u64>,
+    /// Scan path only: a ray longer than this (m) marks free space only for this distance from its source; its
+    /// end still counts as a hit. `None` walks every ray to its end.
+    pub free_range: Option<f64>,
     pub promotion_threshold: usize,
     pub journal: JournalConfig,
 }
@@ -144,6 +147,7 @@ impl Default for RaySceneConfig {
             range: None,
             max_chunks: None,
             max_cells_per_ray: Some(DEFAULT_MAX_CELLS_PER_RAY),
+            free_range: None,
             promotion_threshold: 256,
             journal: JournalConfig::default(),
         }
@@ -154,6 +158,9 @@ impl RaySceneConfig {
     pub fn validate(&self) -> Result<(), LiveError> {
         if self.promotion_threshold == 0 {
             return Err(LiveError::InvalidPromotionThreshold);
+        }
+        if self.free_range.is_some_and(|r| !(r.is_finite() && r > 0.0)) {
+            return Err(LiveError::InvalidRangeFilter);
         }
         self.journal.validate()
     }

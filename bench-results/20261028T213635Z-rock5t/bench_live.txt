@@ -1,0 +1,24 @@
+| workload | result |
+| --- | --- |
+| presence same voxel | 26332763 pts/s |
+| presence clustered chunks | 18810131 pts/s |
+| presence expanding | 7068492 pts/s |
+| count same voxel | 27834944 pts/s |
+| presence chunk side 8 | 28745655 pts/s |
+| presence chunk side 16 | 26393278 pts/s |
+| presence chunk side 32 | 28634208 pts/s |
+| presence promotion 64 | 24664595 pts/s |
+| presence promotion 128 | 24644188 pts/s |
+| presence promotion 256 | 16727118 pts/s |
+| presence promotion 512 | 16716366 pts/s |
+| ray 5 cells | 3149818 rays/s, 15749089 cell events/s |
+| ray 10 cells | 1601610 rays/s, 16016096 cell events/s |
+| ray 20 cells | 779419 rays/s, 15588370 cell events/s |
+| ray 40 cells | 418569 rays/s, 16742752 cell events/s |
+| ray 80 cells | 218258 rays/s, 17460639 cell events/s |
+| ray 10 cells publish each batch | 1594997 rays/s, 15949968 cell events/s |
+| filter keep 100% | 24456192 pts/s |
+| filter keep 50% | 40031339 pts/s |
+| filter keep 10% | 81294027 pts/s |
+| publish dirty chunks | 2000 chunks in 0.968 ms, empty publish gen 1, reader gen 1 |
+| ingest beside observer | 25964595 pts/s with 1170227 snapshots |

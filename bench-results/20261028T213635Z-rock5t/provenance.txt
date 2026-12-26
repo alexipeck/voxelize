@@ -1,0 +1,10 @@
+5be47ecfa6a0f34d38cea94f4a5e3bb30d88339d
+voxelize branch live; cross-built on the Mac for aarch64-unknown-linux-musl with rust-lld
+bench_scan-generic: release; bench_scan-a76: RUSTFLAGS=-C target-cpu=cortex-a76; bench_scan-lto: lto=fat, codegen-units=1
+rustc 1.99.0 (b940084d7 2026-09-28)
+binary: rustc
+commit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4
+commit-date: 2026-09-28
+host: aarch64-apple-darwin
+release: 1.99.0
+LLVM version: 23.1.1

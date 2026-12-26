@@ -1,0 +1,34 @@
+| case | mode | voxel m | paced | input M/s | cells/ray | M cell events/s | writer busy | publish p99 ms | late scans | RSS MB | observer M lookups/s |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| presence-max | Presence | 0.2 | false | 15.45 | - | 15.4 | 1.00 | 1.03 | 0 | 112 | - |
+| count-max | Count | 0.2 | false | 13.95 | - | 13.9 | 1.00 | 2.93 | 0 | 140 | - |
+| rays-max | Rays | 0.2 | false | 0.22 | 89 | 20.5 | 1.00 | 7.78 | 0 | 134 | - |
+| rays-max-a76 | Rays | 0.2 | false | 0.22 | 89 | 20.2 | 1.00 | 7.72 | 0 | 134 | - |
+| rays-moving-max | RaysMoving | 0.2 | false | 0.22 | 89 | 20.4 | 1.00 | 7.74 | 0 | 134 | - |
+| rays-evidence-max | Rays | 0.2 | false | 0.23 | 89 | 20.8 | 1.00 | 7.77 | 0 | 134 | - |
+| presence-paced | Presence | 0.2 | true | 2.35 | - | 2.3 | 0.16 | 0.66 | 0 | 110 | - |
+| rays-paced | Rays | 0.2 | true | 0.22 | 89 | 20.5 | 1.00 | 7.75 | 4 | 134 | - |
+| rays-paced-hemisphere | Rays | 0.2 | true | 0.26 | 75 | 20.1 | 1.00 | 13.27 | 5 | 154 | - |
+| rays-paced-500k | Rays | 0.2 | true | 0.22 | 89 | 19.9 | 1.00 | 7.62 | 21 | 60 | - |
+| rays-paced-observer | Rays | 0.2 | true | 0.22 | 89 | 19.9 | 1.00 | 7.56 | 22 | 61 | 15.8 |
+| rays-max-observer-locked | Rays | 0.2 | false | 0.22 | 89 | 20.5 | 1.00 | 7.73 | 0 | 134 | 19.1 |
+| rays-max-hemisphere-votes | Rays | 0.2 | false | 0.26 | 75 | 20.2 | 1.00 | 13.46 | 0 | 154 | - |
+| rays-max-hemisphere-votes-0.25 | Rays | 0.25 | false | 0.32 | 60 | 20.6 | 1.00 | 6.95 | 0 | 133 | - |
+| rays-max-voxel-0.1 | Rays | 0.1 | false | 0.11 | 178 | 19.4 | 1.00 | 44.55 | 0 | 242 | - |
+| rays-max-voxel-0.4 | Rays | 0.4 | false | 0.44 | 45 | 20.1 | 1.00 | 1.69 | 0 | 115 | - |
+| rays-max-range-15 | Rays | 0.2 | false | 0.40 | 47 | 20.3 | 1.00 | 1.02 | 0 | 117 | - |
+| rays-max-side-8 | Rays | 0.2 | false | 0.18 | 89 | 16.1 | 1.00 | 10.56 | 0 | 128 | - |
+| rays-max-side-32 | Rays | 0.2 | false | 0.24 | 89 | 22.0 | 1.00 | 14.55 | 0 | 144 | - |
+| rays-max-hover | Rays | 0.2 | false | 0.22 | 89 | 20.4 | 1.00 | 7.73 | 0 | 134 | - |
+| rays-max-hemisphere-a55 | Rays | 0.2 | false | 0.07 | 75 | 5.6 | 0.99 | 34.57 | 0 | 145 | - |
+| rays-max-hemisphere-x2-0 | Rays | 0.2 | false | 0.26 | 75 | 20.1 | 0.99 | 14.03 | 0 | 154 | - |
+| rays-max-hemisphere-x2-1 | Rays | 0.2 | false | 0.26 | 75 | 20.1 | 0.99 | 13.98 | 0 | 154 | - |
+| rays-max-hemisphere-x4-0 | Rays | 0.2 | false | 0.26 | 75 | 20.0 | 0.99 | 14.07 | 0 | 154 | - |
+| rays-max-hemisphere-x4-1 | Rays | 0.2 | false | 0.26 | 75 | 20.0 | 1.00 | 14.04 | 0 | 154 | - |
+| rays-max-hemisphere-x4-2 | Rays | 0.2 | false | 0.25 | 75 | 19.9 | 1.00 | 13.97 | 0 | 154 | - |
+| rays-max-hemisphere-x4-3 | Rays | 0.2 | false | 0.25 | 75 | 19.9 | 0.99 | 14.09 | 0 | 154 | - |
+| rays-max-hemisphere-lto | Rays | 0.2 | false | 0.26 | 75 | 20.1 | 1.00 | 13.57 | 0 | 154 | - |
+| paired-max | Paired | 0.2 | false | 0.29 | 75 | 22.5 | 1.00 | 30.92 | 0 | 164 | - |
+| paired-max-lto | Paired | 0.2 | false | 0.24 | 75 | 19.0 | 1.00 | 29.09 | 0 | 159 | - |
+| paired-paced-lto | Paired | 0.2 | true | 0.25 | 75 | 19.7 | 1.00 | 28.83 | 5 | 159 | - |
+| rays-soak | Rays | 0.2 | false | 0.23 | 89 | 20.8 | 1.00 | 7.82 | 0 | 154 | - |

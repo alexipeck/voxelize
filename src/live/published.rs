@@ -328,6 +328,11 @@ impl<Cell> SceneReader<Cell> {
     pub fn geometry(&self) -> VoxelGeometry {
         self.geometry
     }
+
+    /// Voxels along a chunk edge.
+    pub fn chunk_side(&self) -> i64 {
+        self.side
+    }
 }
 
 impl<Cell: Copy> SceneReader<Cell> {

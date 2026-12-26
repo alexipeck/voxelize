@@ -1,0 +1,11 @@
+# bench_scan rays-max-voxel-0.4
+args=Args { mode: Rays, voxel: 0.4, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 30.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-voxel-0.4", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.07
+cells_per_ray_mean=44.6 cells_per_ray_p95=99
+wall_s=30.09 scans=58 input=13402958 accepted=13402958 input_per_s=445430 accepted_per_s=445430
+cell_events=611255355 cell_events_per_s=20314276 free_events=597852397 hit_events=13402958 newly_observed=319538
+scan_ingest_ms p50=516.00 p99=557.79 max=558.47 late_scans=0 max_lag_ms=0.0
+publish count=58 chunks_per_publish=207 ms p50=0.743 p95=1.353 p99=1.676 max=1.763
+cpu_s writer=30.03 producer=0.05 observer=n/a process=30.06 writer_busy=0.998 process_core_equivalents=0.999
+memory rss_mb=117.0 hwm_mb=138.2 working_chunks=293 observed_cells=319538 est_working_mb=3.2 est_published_mb=3.5 generation=58
+row: | rays-max-voxel-0.4 | Rays | 0.4 | false | 0.45 | 45 | 20.3 | 1.00 | 1.68 | 0 | 117 | - |

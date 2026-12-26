@@ -1,0 +1,10 @@
+# bench_scan presence-max
+args=Args { mode: Presence, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 30.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "presence-max", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.06
+wall_s=30.01 scans=2013 input=465154192 accepted=465154192 input_per_s=15500762 accepted_per_s=15500762
+cell_events=465154192 cell_events_per_s=15500762 free_events=0 hit_events=465154192 newly_observed=3402142
+scan_ingest_ms p50=14.81 p99=15.37 max=24.39 late_scans=0 max_lag_ms=0.0
+publish count=300 chunks_per_publish=725 ms p50=0.924 p95=1.017 p99=1.091 max=1.565
+cpu_s writer=29.93 producer=1.24 observer=n/a process=31.18 writer_busy=0.997 process_core_equivalents=1.039
+memory rss_mb=121.1 hwm_mb=142.1 working_chunks=9002 observed_cells=3402142 est_working_mb=5.4 est_published_mb=5.7 generation=300
+row: | presence-max | Presence | 0.2 | false | 15.50 | - | 15.5 | 1.00 | 1.09 | 0 | 121 | - |

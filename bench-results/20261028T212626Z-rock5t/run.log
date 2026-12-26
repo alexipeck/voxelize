@@ -1,0 +1,384 @@
+start: package 49923 m°C at 21:26:26
+-- presence-max
+# bench_scan presence-max
+args=Args { mode: Presence, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "presence-max", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.07
+wall_s=5.01 scans=335 input=77403481 accepted=77403481 input_per_s=15446360 accepted_per_s=15446360
+cell_events=77403481 cell_events_per_s=15446360 free_events=0 hit_events=77403481 newly_observed=749468
+scan_ingest_ms p50=14.80 p99=17.11 max=24.53 late_scans=0 max_lag_ms=0.0
+publish count=50 chunks_per_publish=726 ms p50=0.834 p95=0.922 p99=1.035 max=1.035
+cpu_s writer=4.99 producer=0.22 observer=n/a process=5.22 writer_busy=0.997 process_core_equivalents=1.042
+memory rss_mb=111.5 hwm_mb=132.6 working_chunks=2154 observed_cells=749468 est_working_mb=1.2 est_published_mb=1.9 generation=50
+row: | presence-max | Presence | 0.2 | false | 15.45 | - | 15.4 | 1.00 | 1.03 | 0 | 112 | - |
+-- count-max
+# bench_scan count-max
+args=Args { mode: Count, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "count-max", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.06
+wall_s=5.00 scans=302 input=69782864 accepted=69782864 input_per_s=13945175 accepted_per_s=13945175
+cell_events=69782864 cell_events_per_s=13945175 free_events=0 hit_events=69782864 newly_observed=696174
+scan_ingest_ms p50=16.07 p99=19.32 max=31.20 late_scans=0 max_lag_ms=0.0
+publish count=50 chunks_per_publish=719 ms p50=2.353 p95=2.780 p99=2.926 max=2.926
+cpu_s writer=4.99 producer=0.19 observer=n/a process=5.18 writer_busy=0.997 process_core_equivalents=1.035
+memory rss_mb=140.5 hwm_mb=161.8 working_chunks=2017 observed_cells=696174 est_working_mb=12.8 est_published_mb=13.4 generation=50
+row: | count-max | Count | 0.2 | false | 13.95 | - | 13.9 | 1.00 | 2.93 | 0 | 140 | - |
+-- rays-max
+# bench_scan rays-max
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.06
+cells_per_ray_mean=88.8 cells_per_ray_p95=197
+wall_s=5.13 scans=5 input=1147994 accepted=1147994 input_per_s=223714 accepted_per_s=223714
+cell_events=105046545 cell_events_per_s=20470865 free_events=103898551 hit_events=1147994 newly_observed=1369183
+scan_ingest_ms p50=1011.67 p99=1036.21 max=1036.21 late_scans=0 max_lag_ms=0.0
+publish count=5 chunks_per_publish=815 ms p50=7.701 p95=7.779 p99=7.779 max=7.779
+cpu_s writer=5.12 producer=0.02 observer=n/a process=5.13 writer_busy=0.997 process_core_equivalents=1.000
+memory rss_mb=134.4 hwm_mb=161.9 working_chunks=910 observed_cells=1369183 est_working_mb=10.8 est_published_mb=10.7 generation=5
+row: | rays-max | Rays | 0.2 | false | 0.22 | 89 | 20.5 | 1.00 | 7.78 | 0 | 134 | - |
+-- rays-max-a76
+# bench_scan rays-max-a76
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-a76", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.07
+cells_per_ray_mean=88.8 cells_per_ray_p95=197
+wall_s=5.20 scans=5 input=1147994 accepted=1147994 input_per_s=220694 accepted_per_s=220694
+cell_events=105046545 cell_events_per_s=20194460 free_events=103898551 hit_events=1147994 newly_observed=1369183
+scan_ingest_ms p50=1023.84 p99=1058.54 max=1058.54 late_scans=0 max_lag_ms=0.0
+publish count=5 chunks_per_publish=815 ms p50=7.545 p95=7.718 p99=7.718 max=7.718
+cpu_s writer=5.19 producer=0.02 observer=n/a process=5.20 writer_busy=0.997 process_core_equivalents=1.000
+memory rss_mb=134.4 hwm_mb=161.9 working_chunks=910 observed_cells=1369183 est_working_mb=10.8 est_published_mb=10.7 generation=5
+row: | rays-max-a76 | Rays | 0.2 | false | 0.22 | 89 | 20.2 | 1.00 | 7.72 | 0 | 134 | - |
+-- rays-moving-max
+# bench_scan rays-moving-max
+args=Args { mode: RaysMoving, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-moving-max", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.07
+cells_per_ray_mean=88.8 cells_per_ray_p95=197
+wall_s=5.17 scans=5 input=1147994 accepted=1147994 input_per_s=222169 accepted_per_s=222169
+cell_events=105492752 cell_events_per_s=20415837 free_events=104344758 hit_events=1147994 newly_observed=1368604
+scan_ingest_ms p50=1018.04 p99=1052.08 max=1052.08 late_scans=0 max_lag_ms=0.0
+publish count=5 chunks_per_publish=815 ms p50=7.658 p95=7.741 p99=7.741 max=7.741
+cpu_s writer=5.15 producer=0.03 observer=n/a process=5.18 writer_busy=0.997 process_core_equivalents=1.002
+memory rss_mb=134.5 hwm_mb=183.0 working_chunks=910 observed_cells=1368604 est_working_mb=10.8 est_published_mb=10.7 generation=5
+row: | rays-moving-max | RaysMoving | 0.2 | false | 0.22 | 89 | 20.4 | 1.00 | 7.74 | 0 | 134 | - |
+-- rays-evidence-max
+# bench_scan rays-evidence-max
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: Evidence, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-evidence-max", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.06
+cells_per_ray_mean=88.8 cells_per_ray_p95=197
+wall_s=5.04 scans=5 input=1147994 accepted=1147994 input_per_s=227785 accepted_per_s=227785
+cell_events=105046545 cell_events_per_s=20843380 free_events=103898551 hit_events=1147994 newly_observed=1369183
+scan_ingest_ms p50=988.19 p99=1049.71 max=1049.71 late_scans=0 max_lag_ms=0.0
+publish count=5 chunks_per_publish=815 ms p50=7.569 p95=7.773 p99=7.773 max=7.773
+cpu_s writer=5.02 producer=0.02 observer=n/a process=5.04 writer_busy=0.997 process_core_equivalents=1.000
+memory rss_mb=134.2 hwm_mb=161.8 working_chunks=910 observed_cells=1369183 est_working_mb=10.7 est_published_mb=10.7 generation=5
+row: | rays-evidence-max | Rays | 0.2 | false | 0.23 | 89 | 20.8 | 1.00 | 7.77 | 0 | 134 | - |
+-- presence-paced
+# bench_scan presence-paced
+args=Args { mode: Presence, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: true, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "presence-paced", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.06
+wall_s=4.92 scans=50 input=11541636 accepted=11541636 input_per_s=2347931 accepted_per_s=2347931
+cell_events=11541636 cell_events_per_s=2347931 free_events=0 hit_events=11541636 newly_observed=290346
+scan_ingest_ms p50=15.07 p99=24.53 max=24.53 late_scans=0 max_lag_ms=3.0
+publish count=49 chunks_per_publish=614 ms p50=0.486 p95=0.656 p99=0.660 max=0.660
+cpu_s writer=0.80 producer=0.04 observer=n/a process=0.85 writer_busy=0.163 process_core_equivalents=0.173
+memory rss_mb=109.8 hwm_mb=130.9 working_chunks=981 observed_cells=290346 est_working_mb=0.5 est_published_mb=1.1 generation=49
+row: | presence-paced | Presence | 0.2 | true | 2.35 | - | 2.3 | 0.16 | 0.66 | 0 | 110 | - |
+-- rays-paced
+# bench_scan rays-paced
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: true, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-paced", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.07
+cells_per_ray_mean=88.8 cells_per_ray_p95=197
+wall_s=5.14 scans=5 input=1147994 accepted=1147994 input_per_s=223494 accepted_per_s=223494
+cell_events=105046545 cell_events_per_s=20450649 free_events=103898551 hit_events=1147994 newly_observed=1369183
+scan_ingest_ms p50=1013.51 p99=1037.14 max=1037.14 late_scans=4 max_lag_ms=3718.2
+publish count=5 chunks_per_publish=815 ms p50=7.600 p95=7.746 p99=7.746 max=7.746
+cpu_s writer=5.12 producer=0.02 observer=n/a process=5.13 writer_busy=0.997 process_core_equivalents=0.999
+memory rss_mb=134.4 hwm_mb=161.9 working_chunks=910 observed_cells=1369183 est_working_mb=10.8 est_published_mb=10.7 generation=5
+row: | rays-paced | Rays | 0.2 | true | 0.22 | 89 | 20.5 | 1.00 | 7.75 | 4 | 134 | - |
+-- rays-paced-hemisphere
+# bench_scan rays-paced-hemisphere
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: 0.0, elevation_max: 90.0, paced: true, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: Votes, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-paced-hemisphere", table_header: false }
+sensor channels=128 elevation_deg=(0.0, 90.0) azimuth_steps=1826 fired_per_scan=233728 returns_per_scan=230419 scans_cast=30 cast_s=0.96
+cells_per_ray_mean=74.6 cells_per_ray_p95=166
+wall_s=5.37 scans=6 input=1378839 accepted=1378839 input_per_s=256961 accepted_per_s=256961
+cell_events=107958145 cell_events_per_s=20119121 free_events=106579306 hit_events=1378839 newly_observed=1316832
+scan_ingest_ms p50=869.78 p99=961.97 max=961.97 late_scans=5 max_lag_ms=3968.5
+publish count=6 chunks_per_publish=623 ms p50=12.659 p95=13.273 p99=13.273 max=13.273
+cpu_s writer=5.35 producer=0.02 observer=n/a process=5.36 writer_busy=0.997 process_core_equivalents=0.999
+memory rss_mb=154.4 hwm_mb=191.5 working_chunks=681 observed_cells=1316832 est_working_mb=20.8 est_published_mb=20.8 generation=6
+row: | rays-paced-hemisphere | Rays | 0.2 | true | 0.26 | 75 | 20.1 | 1.00 | 13.27 | 5 | 154 | - |
+-- rays-paced-500k
+# bench_scan rays-paced-500k
+args=Args { mode: Rays, voxel: 0.2, rate: 500000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: true, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-paced-500k", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=405 fired_per_scan=51840 returns_per_scan=50199 scans_cast=30 cast_s=0.23
+cells_per_ray_mean=89.4 cells_per_ray_p95=203
+wall_s=5.10 scans=22 input=1102462 accepted=1102462 input_per_s=216146 accepted_per_s=216146
+cell_events=101499202 cell_events_per_s=19899716 free_events=100396740 hit_events=1102462 newly_observed=1724911
+scan_ingest_ms p50=225.09 p99=244.90 max=244.90 late_scans=21 max_lag_ms=2784.6
+publish count=22 chunks_per_publish=776 ms p50=5.587 p95=7.622 p99=7.623 max=7.623
+cpu_s writer=5.09 producer=0.01 observer=n/a process=5.09 writer_busy=0.997 process_core_equivalents=0.998
+memory rss_mb=60.4 hwm_mb=65.7 working_chunks=1006 observed_cells=1724911 est_working_mb=12.1 est_published_mb=12.4 generation=22
+row: | rays-paced-500k | Rays | 0.2 | true | 0.22 | 89 | 19.9 | 1.00 | 7.62 | 21 | 60 | - |
+-- rays-paced-observer
+# bench_scan rays-paced-observer
+args=Args { mode: Rays, voxel: 0.2, rate: 500000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: true, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: Snapshot, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-paced-observer", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=405 fired_per_scan=51840 returns_per_scan=50199 scans_cast=30 cast_s=0.23
+cells_per_ray_mean=89.4 cells_per_ray_p95=203
+wall_s=5.31 scans=23 input=1153051 accepted=1153051 input_per_s=217191 accepted_per_s=217191
+cell_events=105833574 cell_events_per_s=19935003 free_events=104680523 hit_events=1153051 newly_observed=1742161
+scan_ingest_ms p50=224.93 p99=244.64 max=244.64 late_scans=22 max_lag_ms=2894.6
+publish count=23 chunks_per_publish=774 ms p50=5.210 p95=7.543 p99=7.558 max=7.558
+cpu_s writer=5.29 producer=0.01 observer=1.71 process=7.01 writer_busy=0.997 process_core_equivalents=1.320
+memory rss_mb=61.3 hwm_mb=66.0 working_chunks=1008 observed_cells=1742161 est_working_mb=12.2 est_published_mb=12.4 generation=23
+observer mode=Snapshot cycles=27 lookups=26999622 lookups_per_s=15801481 known_fraction=0.116 snapshot_ms p50=0.11 p99=0.18 age_ms p50=120.5 max=218.7
+row: | rays-paced-observer | Rays | 0.2 | true | 0.22 | 89 | 19.9 | 1.00 | 7.56 | 22 | 61 | 15.8 |
+-- rays-max-observer-locked
+# bench_scan rays-max-observer-locked
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: Locked, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-observer-locked", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.06
+cells_per_ray_mean=88.8 cells_per_ray_p95=197
+wall_s=5.13 scans=5 input=1147994 accepted=1147994 input_per_s=223951 accepted_per_s=223951
+cell_events=105046545 cell_events_per_s=20492512 free_events=103898551 hit_events=1147994 newly_observed=1369183
+scan_ingest_ms p50=1011.35 p99=1034.88 max=1034.88 late_scans=0 max_lag_ms=0.0
+publish count=5 chunks_per_publish=815 ms p50=7.511 p95=7.727 p99=7.727 max=7.727
+cpu_s writer=5.11 producer=0.01 observer=1.36 process=6.48 writer_busy=0.997 process_core_equivalents=1.264
+memory rss_mb=134.5 hwm_mb=162.0 working_chunks=910 observed_cells=1369183 est_working_mb=10.8 est_published_mb=10.7 generation=5
+observer mode=Locked cycles=26 lookups=25999636 lookups_per_s=19085564 known_fraction=0.078 snapshot_ms p50=n/a p99=n/a age_ms p50=n/a max=n/a
+row: | rays-max-observer-locked | Rays | 0.2 | false | 0.22 | 89 | 20.5 | 1.00 | 7.73 | 0 | 134 | 19.1 |
+-- rays-max-hemisphere-votes
+# bench_scan rays-max-hemisphere-votes
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: 0.0, elevation_max: 90.0, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: Votes, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-hemisphere-votes", table_header: false }
+sensor channels=128 elevation_deg=(0.0, 90.0) azimuth_steps=1826 fired_per_scan=233728 returns_per_scan=230419 scans_cast=30 cast_s=0.96
+cells_per_ray_mean=74.6 cells_per_ray_p95=166
+wall_s=5.35 scans=6 input=1378839 accepted=1378839 input_per_s=257544 accepted_per_s=257544
+cell_events=107958145 cell_events_per_s=20164771 free_events=106579306 hit_events=1378839 newly_observed=1316832
+scan_ingest_ms p50=870.04 p99=959.54 max=959.54 late_scans=0 max_lag_ms=0.0
+publish count=6 chunks_per_publish=623 ms p50=12.661 p95=13.462 p99=13.462 max=13.462
+cpu_s writer=5.34 producer=0.02 observer=n/a process=5.35 writer_busy=0.997 process_core_equivalents=0.999
+memory rss_mb=154.4 hwm_mb=191.5 working_chunks=681 observed_cells=1316832 est_working_mb=20.8 est_published_mb=20.8 generation=6
+row: | rays-max-hemisphere-votes | Rays | 0.2 | false | 0.26 | 75 | 20.2 | 1.00 | 13.46 | 0 | 154 | - |
+-- rays-max-hemisphere-votes-0.25
+# bench_scan rays-max-hemisphere-votes-0.25
+args=Args { mode: Rays, voxel: 0.25, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: 0.0, elevation_max: 90.0, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: Votes, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-hemisphere-votes-0.25", table_header: false }
+sensor channels=128 elevation_deg=(0.0, 90.0) azimuth_steps=1826 fired_per_scan=233728 returns_per_scan=230419 scans_cast=30 cast_s=0.96
+cells_per_ray_mean=60.2 cells_per_ray_p95=133
+wall_s=5.70 scans=8 input=1838786 accepted=1838786 input_per_s=322812 accepted_per_s=322812
+cell_events=117237773 cell_events_per_s=20581930 free_events=115398987 hit_events=1838786 newly_observed=737286
+scan_ingest_ms p50=706.38 p99=735.48 max=735.48 late_scans=0 max_lag_ms=0.0
+publish count=8 chunks_per_publish=437 ms p50=6.693 p95=6.946 p99=6.946 max=6.946
+cpu_s writer=5.68 producer=0.02 observer=n/a process=5.69 writer_busy=0.997 process_core_equivalents=0.999
+memory rss_mb=132.7 hwm_mb=161.7 working_chunks=482 observed_cells=737286 est_working_mb=10.8 est_published_mb=10.7 generation=8
+row: | rays-max-hemisphere-votes-0.25 | Rays | 0.25 | false | 0.32 | 60 | 20.6 | 1.00 | 6.95 | 0 | 133 | - |
+-- rays-max-voxel-0.1
+# bench_scan rays-max-voxel-0.1
+args=Args { mode: Rays, voxel: 0.1, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-voxel-0.1", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.07
+cells_per_ray_mean=178.0 cells_per_ray_p95=395
+wall_s=6.44 scans=3 input=688953 accepted=688953 input_per_s=107051 accepted_per_s=107051
+cell_events=124840150 cell_events_per_s=19397910 free_events=124151197 hit_events=688953 newly_observed=8950971
+scan_ingest_ms p50=2059.19 p99=2202.44 max=2202.44 late_scans=0 max_lag_ms=0.0
+publish count=3 chunks_per_publish=4590 ms p50=44.227 p95=44.546 p99=44.546 max=44.546
+cpu_s writer=6.42 producer=0.01 observer=n/a process=6.43 writer_busy=0.997 process_core_equivalents=0.999
+memory rss_mb=242.1 hwm_mb=310.7 working_chunks=5041 observed_cells=8950971 est_working_mb=58.1 est_published_mb=57.5 generation=3
+row: | rays-max-voxel-0.1 | Rays | 0.1 | false | 0.11 | 178 | 19.4 | 1.00 | 44.55 | 0 | 242 | - |
+-- rays-max-voxel-0.4
+# bench_scan rays-max-voxel-0.4
+args=Args { mode: Rays, voxel: 0.4, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-voxel-0.4", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.07
+cells_per_ray_mean=44.6 cells_per_ray_p95=99
+wall_s=5.20 scans=10 input=2298853 accepted=2298853 input_per_s=441699 accepted_per_s=441699
+cell_events=104564019 cell_events_per_s=20090816 free_events=102265166 hit_events=2298853 newly_observed=214823
+scan_ingest_ms p50=521.85 p99=534.14 max=534.14 late_scans=0 max_lag_ms=0.0
+publish count=10 chunks_per_publish=212 ms p50=1.276 p95=1.688 p99=1.688 max=1.688
+cpu_s writer=5.19 producer=0.02 observer=n/a process=5.20 writer_busy=0.997 process_core_equivalents=0.999
+memory rss_mb=114.9 hwm_mb=135.7 working_chunks=234 observed_cells=214823 est_working_mb=2.4 est_published_mb=2.4 generation=10
+row: | rays-max-voxel-0.4 | Rays | 0.4 | false | 0.44 | 45 | 20.1 | 1.00 | 1.69 | 0 | 115 | - |
+-- rays-max-range-15
+# bench_scan rays-max-range-15
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 15.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-range-15", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=3241 fired_per_scan=414848 returns_per_scan=239829 scans_cast=30 cast_s=1.71
+cells_per_ray_mean=47.0 cells_per_ray_p95=89
+wall_s=5.56 scans=9 input=2241661 accepted=2241661 input_per_s=403401 accepted_per_s=403401
+cell_events=112700434 cell_events_per_s=20281129 free_events=110458773 hit_events=2241661 newly_observed=164478
+scan_ingest_ms p50=630.51 p99=642.05 max=642.05 late_scans=0 max_lag_ms=0.0
+publish count=9 chunks_per_publish=177 ms p50=0.801 p95=1.018 p99=1.018 max=1.018
+cpu_s writer=5.54 producer=0.02 observer=n/a process=5.55 writer_busy=0.997 process_core_equivalents=0.999
+memory rss_mb=117.3 hwm_mb=140.8 working_chunks=224 observed_cells=164478 est_working_mb=1.9 est_published_mb=1.8 generation=9
+row: | rays-max-range-15 | Rays | 0.2 | false | 0.40 | 47 | 20.3 | 1.00 | 1.02 | 0 | 117 | - |
+-- rays-max-side-8
+# bench_scan rays-max-side-8
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 8, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-side-8", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.06
+cells_per_ray_mean=88.8 cells_per_ray_p95=197
+wall_s=5.22 scans=4 input=918513 accepted=918513 input_per_s=175933 accepted_per_s=175933
+cell_events=83942115 cell_events_per_s=16078406 free_events=83023602 hit_events=918513 newly_observed=1316347
+scan_ingest_ms p50=1242.73 p99=1472.21 max=1472.21 late_scans=0 max_lag_ms=0.0
+publish count=4 chunks_per_publish=4626 ms p50=10.346 p95=10.557 p99=10.557 max=10.557
+cpu_s writer=5.21 producer=0.01 observer=n/a process=5.23 writer_busy=0.997 process_core_equivalents=1.002
+memory rss_mb=127.8 hwm_mb=153.9 working_chunks=5261 observed_cells=1316347 est_working_mb=8.4 est_published_mb=7.6 generation=4
+row: | rays-max-side-8 | Rays | 0.2 | false | 0.18 | 89 | 16.1 | 1.00 | 10.56 | 0 | 128 | - |
+-- rays-max-side-32
+# bench_scan rays-max-side-32
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 32, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-side-32", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.06
+cells_per_ray_mean=88.8 cells_per_ray_p95=197
+wall_s=5.73 scans=6 input=1377917 accepted=1377917 input_per_s=240410 accepted_per_s=240410
+cell_events=125961008 cell_events_per_s=21976812 free_events=124583091 hit_events=1377917 newly_observed=1419525
+scan_ingest_ms p50=943.07 p99=958.11 max=958.11 late_scans=0 max_lag_ms=0.0
+publish count=6 chunks_per_publish=212 ms p50=14.472 p95=14.554 p99=14.554 max=14.554
+cpu_s writer=5.71 producer=0.02 observer=n/a process=5.72 writer_busy=0.997 process_core_equivalents=0.998
+memory rss_mb=143.6 hwm_mb=186.0 working_chunks=232 observed_cells=1419525 est_working_mb=22.9 est_published_mb=22.9 generation=6
+row: | rays-max-side-32 | Rays | 0.2 | false | 0.24 | 89 | 22.0 | 1.00 | 14.55 | 0 | 144 | - |
+-- rays-max-hover
+# bench_scan rays-max-hover
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 0.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-hover", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.06
+cells_per_ray_mean=88.8 cells_per_ray_p95=197
+wall_s=5.14 scans=5 input=1147994 accepted=1147994 input_per_s=223304 accepted_per_s=223304
+cell_events=105046545 cell_events_per_s=20433299 free_events=103898551 hit_events=1147994 newly_observed=1369183
+scan_ingest_ms p50=1015.00 p99=1036.98 max=1036.98 late_scans=0 max_lag_ms=0.0
+publish count=5 chunks_per_publish=815 ms p50=7.568 p95=7.728 p99=7.728 max=7.728
+cpu_s writer=5.13 producer=0.02 observer=n/a process=5.15 writer_busy=0.997 process_core_equivalents=1.002
+memory rss_mb=134.4 hwm_mb=161.9 working_chunks=910 observed_cells=1369183 est_working_mb=10.8 est_published_mb=10.7 generation=5
+row: | rays-max-hover | Rays | 0.2 | false | 0.22 | 89 | 20.4 | 1.00 | 7.73 | 0 | 134 | - |
+-- rays-max-hemisphere-a55
+# bench_scan rays-max-hemisphere-a55
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: 0.0, elevation_max: 90.0, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: Votes, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-hemisphere-a55", table_header: false }
+sensor channels=128 elevation_deg=(0.0, 90.0) azimuth_steps=1826 fired_per_scan=233728 returns_per_scan=230419 scans_cast=30 cast_s=23.10
+cells_per_ray_mean=74.6 cells_per_ray_p95=166
+wall_s=6.17 scans=2 input=459938 accepted=459938 input_per_s=74523 accepted_per_s=74523
+cell_events=34744078 cell_events_per_s=5629519 free_events=34284140 hit_events=459938 newly_observed=1023929
+scan_ingest_ms p50=3148.13 p99=3148.13 max=3148.13 late_scans=0 max_lag_ms=0.0
+publish count=2 chunks_per_publish=606 ms p50=34.567 p95=34.567 p99=34.567 max=34.567
+cpu_s writer=6.08 producer=0.04 observer=n/a process=6.11 writer_busy=0.986 process_core_equivalents=0.990
+memory rss_mb=145.0 hwm_mb=183.3 working_chunks=627 observed_cells=1023929 est_working_mb=18.7 est_published_mb=18.6 generation=2
+row: | rays-max-hemisphere-a55 | Rays | 0.2 | false | 0.07 | 75 | 5.6 | 0.99 | 34.57 | 0 | 145 | - |
+-- rays-max-hemisphere-x2 (2 scenes on cpus 4 5)
+rays-max-hemisphere-x2: 2 scenes, 0.52 M inputs/s together
+-- rays-max-hemisphere-x4 (4 scenes on cpus 4 5 6 7)
+rays-max-hemisphere-x4: 4 scenes, 1.02 M inputs/s together
+-- rays-max-hemisphere-lto
+# bench_scan rays-max-hemisphere-lto
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: 0.0, elevation_max: 90.0, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: Votes, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-hemisphere-lto", table_header: false }
+sensor channels=128 elevation_deg=(0.0, 90.0) azimuth_steps=1826 fired_per_scan=233728 returns_per_scan=230419 scans_cast=30 cast_s=1.02
+cells_per_ray_mean=74.6 cells_per_ray_p95=166
+wall_s=5.36 scans=6 input=1378839 accepted=1378839 input_per_s=257176 accepted_per_s=257176
+cell_events=107958145 cell_events_per_s=20135995 free_events=106579306 hit_events=1378839 newly_observed=1316832
+scan_ingest_ms p50=868.41 p99=967.00 max=967.00 late_scans=0 max_lag_ms=0.0
+publish count=6 chunks_per_publish=623 ms p50=12.921 p95=13.572 p99=13.572 max=13.572
+cpu_s writer=5.35 producer=0.02 observer=n/a process=5.37 writer_busy=0.997 process_core_equivalents=1.002
+memory rss_mb=154.2 hwm_mb=191.2 working_chunks=681 observed_cells=1316832 est_working_mb=20.8 est_published_mb=20.8 generation=6
+row: | rays-max-hemisphere-lto | Rays | 0.2 | false | 0.26 | 75 | 20.1 | 1.00 | 13.57 | 0 | 154 | - |
+-- paired-max
+paired fine_voxel_m=0.1 fine_chunks_per_publish=366 fine_voxels_cleared=5847
+# bench_scan paired-max
+args=Args { mode: Paired, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: 0.0, elevation_max: 90.0, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: Exponential { keep: 0.7 }, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "paired-max", table_header: false }
+sensor channels=128 elevation_deg=(0.0, 90.0) azimuth_steps=1826 fired_per_scan=233728 returns_per_scan=230419 scans_cast=30 cast_s=0.96
+cells_per_ray_mean=74.6 cells_per_ray_p95=166
+wall_s=5.64 scans=7 input=1608772 accepted=1608772 input_per_s=285318 accepted_per_s=285318
+cell_events=126866850 cell_events_per_s=22500044 free_events=125258078 hit_events=1608772 newly_observed=1347844
+scan_ingest_ms p50=760.61 p99=870.99 max=870.99 late_scans=0 max_lag_ms=0.0
+publish count=7 chunks_per_publish=1357 ms p50=29.457 p95=30.921 p99=30.921 max=30.921
+cpu_s writer=5.62 producer=0.02 observer=n/a process=5.64 writer_busy=0.997 process_core_equivalents=1.000
+memory rss_mb=163.6 hwm_mb=198.4 working_chunks=1099 observed_cells=1650461 est_working_mb=22.3 est_published_mb=23.2 generation=7
+row: | paired-max | Paired | 0.2 | false | 0.29 | 75 | 22.5 | 1.00 | 30.92 | 0 | 164 | - |
+-- paired-max-lto
+paired fine_voxel_m=0.1 fine_chunks_per_publish=364 fine_voxels_cleared=3841
+# bench_scan paired-max-lto
+args=Args { mode: Paired, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: 0.0, elevation_max: 90.0, paced: false, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: Exponential { keep: 0.7 }, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "paired-max-lto", table_header: false }
+sensor channels=128 elevation_deg=(0.0, 90.0) azimuth_steps=1826 fired_per_scan=233728 returns_per_scan=230419 scans_cast=30 cast_s=1.02
+cells_per_ray_mean=74.6 cells_per_ray_p95=166
+wall_s=5.67 scans=6 input=1378839 accepted=1378839 input_per_s=243256 accepted_per_s=243256
+cell_events=107958145 cell_events_per_s=19046046 free_events=106579306 hit_events=1378839 newly_observed=1316832
+scan_ingest_ms p50=903.08 p99=1009.53 max=1009.53 late_scans=0 max_lag_ms=0.0
+publish count=6 chunks_per_publish=1351 ms p50=28.291 p95=29.086 p99=29.086 max=29.086
+cpu_s writer=5.65 producer=0.02 observer=n/a process=5.67 writer_busy=0.997 process_core_equivalents=1.000
+memory rss_mb=158.5 hwm_mb=197.3 working_chunks=1084 observed_cells=1596317 est_working_mb=22.0 est_published_mb=22.9 generation=6
+row: | paired-max-lto | Paired | 0.2 | false | 0.24 | 75 | 19.0 | 1.00 | 29.09 | 0 | 159 | - |
+-- paired-paced-lto
+paired fine_voxel_m=0.1 fine_chunks_per_publish=364 fine_voxels_cleared=3841
+# bench_scan paired-paced-lto
+args=Args { mode: Paired, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: 0.0, elevation_max: 90.0, paced: true, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: Exponential { keep: 0.7 }, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "paired-paced-lto", table_header: false }
+sensor channels=128 elevation_deg=(0.0, 90.0) azimuth_steps=1826 fired_per_scan=233728 returns_per_scan=230419 scans_cast=30 cast_s=1.02
+cells_per_ray_mean=74.6 cells_per_ray_p95=166
+wall_s=5.48 scans=6 input=1378839 accepted=1378839 input_per_s=251557 accepted_per_s=251557
+cell_events=107958145 cell_events_per_s=19695979 free_events=106579306 hit_events=1378839 newly_observed=1316832
+scan_ingest_ms p50=872.22 p99=978.71 max=978.71 late_scans=5 max_lag_ms=4062.4
+publish count=6 chunks_per_publish=1351 ms p50=27.878 p95=28.834 p99=28.834 max=28.834
+cpu_s writer=5.46 producer=0.02 observer=n/a process=5.49 writer_busy=0.997 process_core_equivalents=1.002
+memory rss_mb=158.5 hwm_mb=197.4 working_chunks=1084 observed_cells=1596317 est_working_mb=22.0 est_published_mb=22.9 generation=6
+row: | paired-paced-lto | Paired | 0.2 | true | 0.25 | 75 | 19.7 | 1.00 | 28.83 | 5 | 159 | - |
+-- rays-soak
+# bench_scan rays-soak
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 60.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-soak", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.07
+cells_per_ray_mean=88.8 cells_per_ray_p95=197
+wall_s=60.49 scans=60 input=13864634 accepted=13864634 input_per_s=229203 accepted_per_s=229203
+cell_events=1255580076 cell_events_per_s=20756641 free_events=1241715442 hit_events=13864634 newly_observed=2380965
+scan_ingest_ms p50=998.56 p99=1080.22 max=1081.76 late_scans=0 max_lag_ms=0.0
+publish count=60 chunks_per_publish=785 ms p50=3.547 p95=7.380 p99=7.816 max=7.866
+cpu_s writer=60.35 producer=0.05 observer=n/a process=60.40 writer_busy=0.998 process_core_equivalents=0.999
+memory rss_mb=154.1 hwm_mb=175.2 working_chunks=1229 observed_cells=2380965 est_working_mb=16.0 est_published_mb=16.9 generation=60
+row: | rays-soak | Rays | 0.2 | false | 0.23 | 89 | 20.8 | 1.00 | 7.82 | 0 | 154 | - |
+-- micro benchmarks
+| workload | result |
+| --- | --- |
+| presence same voxel | 26784990 pts/s |
+| presence clustered chunks | 18824117 pts/s |
+| presence expanding | 6997085 pts/s |
+| count same voxel | 28063276 pts/s |
+| presence chunk side 8 | 29274296 pts/s |
+| presence chunk side 16 | 26770904 pts/s |
+| presence chunk side 32 | 29175577 pts/s |
+| presence promotion 64 | 24678967 pts/s |
+| presence promotion 128 | 24681757 pts/s |
+| presence promotion 256 | 16637872 pts/s |
+| presence promotion 512 | 16649151 pts/s |
+| ray 5 cells | 3180823 rays/s, 15904114 cell events/s |
+| ray 10 cells | 1623743 rays/s, 16237433 cell events/s |
+| ray 20 cells | 796010 rays/s, 15920205 cell events/s |
+| ray 40 cells | 434577 rays/s, 17383069 cell events/s |
+| ray 80 cells | 224489 rays/s, 17959108 cell events/s |
+| ray 10 cells publish each batch | 1630331 rays/s, 16303312 cell events/s |
+| filter keep 100% | 24600891 pts/s |
+| filter keep 50% | 40195766 pts/s |
+| filter keep 10% | 81401507 pts/s |
+| publish dirty chunks | 2000 chunks in 0.954 ms, empty publish gen 1, reader gen 1 |
+| ingest beside observer | 26476416 pts/s with 1173651 snapshots |
+
+| case | mode | voxel m | paced | input M/s | cells/ray | M cell events/s | writer busy | publish p99 ms | late scans | RSS MB | observer M lookups/s |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| presence-max | Presence | 0.2 | false | 15.45 | - | 15.4 | 1.00 | 1.03 | 0 | 112 | - |
+| count-max | Count | 0.2 | false | 13.95 | - | 13.9 | 1.00 | 2.93 | 0 | 140 | - |
+| rays-max | Rays | 0.2 | false | 0.22 | 89 | 20.5 | 1.00 | 7.78 | 0 | 134 | - |
+| rays-max-a76 | Rays | 0.2 | false | 0.22 | 89 | 20.2 | 1.00 | 7.72 | 0 | 134 | - |
+| rays-moving-max | RaysMoving | 0.2 | false | 0.22 | 89 | 20.4 | 1.00 | 7.74 | 0 | 134 | - |
+| rays-evidence-max | Rays | 0.2 | false | 0.23 | 89 | 20.8 | 1.00 | 7.77 | 0 | 134 | - |
+| presence-paced | Presence | 0.2 | true | 2.35 | - | 2.3 | 0.16 | 0.66 | 0 | 110 | - |
+| rays-paced | Rays | 0.2 | true | 0.22 | 89 | 20.5 | 1.00 | 7.75 | 4 | 134 | - |
+| rays-paced-hemisphere | Rays | 0.2 | true | 0.26 | 75 | 20.1 | 1.00 | 13.27 | 5 | 154 | - |
+| rays-paced-500k | Rays | 0.2 | true | 0.22 | 89 | 19.9 | 1.00 | 7.62 | 21 | 60 | - |
+| rays-paced-observer | Rays | 0.2 | true | 0.22 | 89 | 19.9 | 1.00 | 7.56 | 22 | 61 | 15.8 |
+| rays-max-observer-locked | Rays | 0.2 | false | 0.22 | 89 | 20.5 | 1.00 | 7.73 | 0 | 134 | 19.1 |
+| rays-max-hemisphere-votes | Rays | 0.2 | false | 0.26 | 75 | 20.2 | 1.00 | 13.46 | 0 | 154 | - |
+| rays-max-hemisphere-votes-0.25 | Rays | 0.25 | false | 0.32 | 60 | 20.6 | 1.00 | 6.95 | 0 | 133 | - |
+| rays-max-voxel-0.1 | Rays | 0.1 | false | 0.11 | 178 | 19.4 | 1.00 | 44.55 | 0 | 242 | - |
+| rays-max-voxel-0.4 | Rays | 0.4 | false | 0.44 | 45 | 20.1 | 1.00 | 1.69 | 0 | 115 | - |
+| rays-max-range-15 | Rays | 0.2 | false | 0.40 | 47 | 20.3 | 1.00 | 1.02 | 0 | 117 | - |
+| rays-max-side-8 | Rays | 0.2 | false | 0.18 | 89 | 16.1 | 1.00 | 10.56 | 0 | 128 | - |
+| rays-max-side-32 | Rays | 0.2 | false | 0.24 | 89 | 22.0 | 1.00 | 14.55 | 0 | 144 | - |
+| rays-max-hover | Rays | 0.2 | false | 0.22 | 89 | 20.4 | 1.00 | 7.73 | 0 | 134 | - |
+| rays-max-hemisphere-a55 | Rays | 0.2 | false | 0.07 | 75 | 5.6 | 0.99 | 34.57 | 0 | 145 | - |
+| rays-max-hemisphere-x2-0 | Rays | 0.2 | false | 0.26 | 75 | 20.1 | 0.99 | 14.03 | 0 | 154 | - |
+| rays-max-hemisphere-x2-1 | Rays | 0.2 | false | 0.26 | 75 | 20.1 | 0.99 | 13.98 | 0 | 154 | - |
+| rays-max-hemisphere-x4-0 | Rays | 0.2 | false | 0.26 | 75 | 20.0 | 0.99 | 14.07 | 0 | 154 | - |
+| rays-max-hemisphere-x4-1 | Rays | 0.2 | false | 0.26 | 75 | 20.0 | 1.00 | 14.04 | 0 | 154 | - |
+| rays-max-hemisphere-x4-2 | Rays | 0.2 | false | 0.25 | 75 | 19.9 | 1.00 | 13.97 | 0 | 154 | - |
+| rays-max-hemisphere-x4-3 | Rays | 0.2 | false | 0.25 | 75 | 19.9 | 0.99 | 14.09 | 0 | 154 | - |
+| rays-max-hemisphere-lto | Rays | 0.2 | false | 0.26 | 75 | 20.1 | 1.00 | 13.57 | 0 | 154 | - |
+| paired-max | Paired | 0.2 | false | 0.29 | 75 | 22.5 | 1.00 | 30.92 | 0 | 164 | - |
+| paired-max-lto | Paired | 0.2 | false | 0.24 | 75 | 19.0 | 1.00 | 29.09 | 0 | 159 | - |
+| paired-paced-lto | Paired | 0.2 | true | 0.25 | 75 | 19.7 | 1.00 | 28.83 | 5 | 159 | - |
+| rays-soak | Rays | 0.2 | false | 0.23 | 89 | 20.8 | 1.00 | 7.82 | 0 | 154 | - |
+rays-max-hemisphere-x2: 2 scenes, 0.52 M inputs/s together
+rays-max-hemisphere-x4: 4 scenes, 1.02 M inputs/s together
+
+results: bench-results/20261028T212626Z-rock5t
+exit 0

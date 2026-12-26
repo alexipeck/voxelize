@@ -1,0 +1,11 @@
+# bench_scan rays-max-hemisphere-x4-2
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: 0.0, elevation_max: 90.0, paced: false, seconds: 30.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: Votes, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-max-hemisphere-x4-2", table_header: false }
+sensor channels=128 elevation_deg=(0.0, 90.0) azimuth_steps=1826 fired_per_scan=233728 returns_per_scan=230419 scans_cast=30 cast_s=3.57
+cells_per_ray_mean=74.6 cells_per_ray_p95=166
+wall_s=30.35 scans=34 input=7831907 accepted=7831907 input_per_s=258036 accepted_per_s=258036
+cell_events=621887932 cell_events_per_s=20489181 free_events=614056025 hit_events=7831907 newly_observed=1711589
+scan_ingest_ms p50=885.64 p99=980.58 max=980.58 late_scans=0 max_lag_ms=0.0
+publish count=34 chunks_per_publish=608 ms p50=9.167 p95=13.573 p99=14.412 max=14.412
+cpu_s writer=30.25 producer=0.04 observer=n/a process=30.29 writer_busy=0.997 process_core_equivalents=0.998
+memory rss_mb=176.5 hwm_mb=200.5 working_chunks=787 observed_cells=1711589 est_working_mb=24.5 est_published_mb=24.9 generation=34
+row: | rays-max-hemisphere-x4-2 | Rays | 0.2 | false | 0.26 | 75 | 20.5 | 1.00 | 14.41 | 0 | 176 | - |

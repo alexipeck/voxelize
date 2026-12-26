@@ -1,0 +1,22 @@
+scans=10 voxel=0.2 band rays=2298853 rays/scan=229885 cell events=207841089 cells/ray=90.4
+1 traversal only                     0.705 s   295.0 M cell events/s    3.4 ns/event  3.263 M rays/s
+dense box 412x152x42 = 2.6 M voxels
+2 traversal + flat array             0.712 s   292.0 M cell events/s    3.4 ns/event  3.230 M rays/s
+2b traversal + chunk blocks          1.055 s   197.0 M cell events/s    5.1 ns/event  2.179 M rays/s
+                                   945 blocks over all scans
+3 traversal + HashMap per voxel      4.080 s    50.9 M cell events/s   19.6 ns/event  0.563 M rays/s
+4 voxelize writer + publish          2.640 s    78.7 M cell events/s   12.7 ns/event  0.871 M rays/s
+5 scan accumulator, 1 thread         1.366 s   152.1 M cell events/s    6.6 ns/event  1.682 M rays/s
+                                   map identical to 4: true
+5 scan accumulator, 2 threads        0.785 s   264.6 M cell events/s    3.8 ns/event  2.927 M rays/s
+                                   map identical to 4: true
+5 scan accumulator, 3 threads        0.611 s   339.9 M cell events/s    2.9 ns/event  3.760 M rays/s
+                                   map identical to 4: true
+5 scan accumulator, 4 threads        0.472 s   440.0 M cell events/s    2.3 ns/event  4.867 M rays/s
+                                   map identical to 4: true
+per scan: 20.78 M cell events, 1.109 M distinct voxels, 18.7 events per distinct voxel
+  0-2 m    events  15.9%  distinct   0.2%  1660.0 events per distinct voxel
+  2-5 m    events  21.1%  distinct   2.0%   196.0 events per distinct voxel
+  5-10 m   events  24.4%  distinct  10.2%    45.1 events per distinct voxel
+  10-20 m  events  29.5%  distinct  43.9%    12.6 events per distinct voxel
+  20-40 m  events   9.0%  distinct  43.8%     3.9 events per distinct voxel

@@ -1,0 +1,11 @@
+# bench_scan rays-soak
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: -22.5, elevation_max: 22.5, paced: false, seconds: 600.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-soak", table_header: false }
+sensor channels=128 elevation_deg=(-22.5, 22.5) azimuth_steps=1864 fired_per_scan=238592 returns_per_scan=231077 scans_cast=30 cast_s=1.07
+cells_per_ray_mean=88.8 cells_per_ray_p95=197
+wall_s=600.62 scans=596 input=137720981 accepted=137720981 input_per_s=229300 accepted_per_s=229300
+cell_events=12464139039 cell_events_per_s=20752266 free_events=12326418058 hit_events=137720981 newly_observed=9192099
+scan_ingest_ms p50=995.13 p99=1083.94 max=1090.06 late_scans=0 max_lag_ms=0.0
+publish count=596 chunks_per_publish=785 ms p50=3.558 p95=4.170 p99=6.303 max=7.764
+cpu_s writer=599.25 producer=0.37 observer=n/a process=599.61 writer_busy=0.998 process_core_equivalents=0.998
+memory rss_mb=244.5 hwm_mb=265.6 working_chunks=3899 observed_cells=9192099 est_working_mb=57.3 est_published_mb=58.0 generation=596
+row: | rays-soak | Rays | 0.2 | false | 0.23 | 89 | 20.8 | 1.00 | 6.30 | 0 | 245 | - |

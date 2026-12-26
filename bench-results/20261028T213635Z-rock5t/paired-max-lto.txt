@@ -1,0 +1,12 @@
+paired fine_voxel_m=0.1 fine_chunks_per_publish=358 fine_voxels_cleared=74689
+# bench_scan paired-max-lto
+args=Args { mode: Paired, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: 0.0, elevation_max: 90.0, paced: false, seconds: 30.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: LogOdds, decay: Exponential { keep: 0.7 }, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "paired-max-lto", table_header: false }
+sensor channels=128 elevation_deg=(0.0, 90.0) azimuth_steps=1826 fired_per_scan=233728 returns_per_scan=230419 scans_cast=30 cast_s=1.02
+cells_per_ray_mean=74.6 cells_per_ray_p95=166
+wall_s=30.39 scans=32 input=7372502 accepted=7372502 input_per_s=242628 accepted_per_s=242628
+cell_events=585867560 cell_events_per_s=19280815 free_events=578495058 hit_events=7372502 newly_observed=1681174
+scan_ingest_ms p50=928.09 p99=1022.43 max=1022.43 late_scans=0 max_lag_ms=0.0
+publish count=32 chunks_per_publish=1323 ms p50=26.758 p95=29.257 p99=29.732 max=29.732
+cpu_s writer=30.31 producer=0.06 observer=n/a process=30.36 writer_busy=0.997 process_core_equivalents=0.999
+memory rss_mb=183.9 hwm_mb=207.0 working_chunks=1238 observed_cells=2174766 est_working_mb=25.8 est_published_mb=27.2 generation=32
+row: | paired-max-lto | Paired | 0.2 | false | 0.24 | 75 | 19.3 | 1.00 | 29.73 | 0 | 184 | - |

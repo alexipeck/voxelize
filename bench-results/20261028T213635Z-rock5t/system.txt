@@ -1,0 +1,124 @@
+== git
+5be47ecfa6a0f34d38cea94f4a5e3bb30d88339d
+voxelize branch live; cross-built on the Mac for aarch64-unknown-linux-musl with rust-lld
+bench_scan-generic: release; bench_scan-a76: RUSTFLAGS=-C target-cpu=cortex-a76; bench_scan-lto: lto=fat, codegen-units=1
+rustc 1.99.0 (b940084d7 2026-09-28)
+binary: rustc
+commit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4
+commit-date: 2026-09-28
+host: aarch64-apple-darwin
+release: 1.99.0
+LLVM version: 23.1.1
+== board
+Radxa ROCK 5T
+== kernel
+Linux rock5t 7.3.0-1-aarch64-ARCH #1 SMP PREEMPT_DYNAMIC Sat Oct 24 13:31:36 UTC 2026 aarch64 GNU/Linux
+== os
+NAME="Arch Linux ARM"
+PRETTY_NAME="Arch Linux ARM"
+ID=archarm
+ID_LIKE=arch
+== rustc
+cross-built on the Mac; see == git
+== cpus
+Architecture:                            aarch64
+CPU op-mode(s):                          32-bit, 64-bit
+Byte Order:                              Little Endian
+CPU(s):                                  8
+On-line CPU(s) list:                     0-7
+Vendor ID:                               ARM
+Model name:                              Cortex-A55
+Model:                                   0
+Thread(s) per core:                      1
+Core(s) per socket:                      4
+Socket(s):                               1
+Stepping:                                r2p0
+Frequency boost:                         disabled
+CPU(s) scaling MHz:                      100%
+CPU max MHz:                             1800.0000
+CPU min MHz:                             1008.0000
+BogoMIPS:                                48.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm lrcpc dcpop asimddp
+Model name:                              Cortex-A76
+Model:                                   0
+Thread(s) per core:                      1
+Core(s) per socket:                      4
+Socket(s):                               1
+Stepping:                                r4p0
+CPU(s) scaling MHz:                      100%
+CPU max MHz:                             2400.0000
+CPU min MHz:                             1200.0000
+BogoMIPS:                                48.00
+Flags:                                   fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm lrcpc dcpop asimddp
+L1d cache:                               384 KiB (8 instances)
+L1i cache:                               384 KiB (8 instances)
+L2 cache:                                2.5 MiB (8 instances)
+L3 cache:                                3 MiB (1 instance)
+Vulnerability Gather data sampling:      Not affected
+Vulnerability Ghostwrite:                Not affected
+Vulnerability Indirect target selection: Not affected
+Vulnerability Itlb multihit:             Not affected
+Vulnerability L1tf:                      Not affected
+Vulnerability Mds:                       Not affected
+Vulnerability Meltdown:                  Not affected
+Vulnerability Mmio stale data:           Not affected
+Vulnerability Old microcode:             Not affected
+Vulnerability Reg file data sampling:    Not affected
+Vulnerability Retbleed:                  Not affected
+Vulnerability Spec rstack overflow:      Not affected
+Vulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl
+Vulnerability Spectre v1:                Mitigation; __user pointer sanitization
+Vulnerability Spectre v2:                Mitigation; CSV2, BHB
+Vulnerability Srbds:                     Not affected
+Vulnerability Tsa:                       Not affected
+Vulnerability Tsx async abort:           Not affected
+Vulnerability Vmscape:                   Not affected
+== pinned to cpus: 4,5,6,7
+== cpu governor cur_khz max_khz capacity
+cpu0 performance 1800000 1800000 397
+cpu1 performance 1800000 1800000 397
+cpu2 performance 1800000 1800000 397
+cpu3 performance 1800000 1800000 397
+cpu4 performance 2400000 2400000 1024
+cpu5 performance 2400000 2400000 1024
+cpu6 performance 2400000 2400000 1024
+cpu7 performance 2400000 2400000 1024
+== thermal (millidegrees C)
+package-thermal 50846
+bigcore0-thermal 50846
+bigcore2-thermal 50846
+littlecore-thermal 50846
+center-thermal 49923
+gpu-thermal 49923
+npu-thermal 50846
+== gpu and opencl
+card0 driver panthor
+card1 driver rockchip-drm
+/dev/dri:
+by-path
+card0
+card1
+renderD128
+no OpenCL ICD files in /etc/OpenCL/vendors
+clinfo not installed
+== memory
+               total        used        free      shared  buff/cache   available
+Mem:           11772         359        1626          51        9957       11412
+Swap:              0           0           0
+== load and busiest processes
+ 21:36:36 up  1:44,  2 users,  load average: 0.11, 0.46, 0.66
+%CPU %MEM COMMAND
+ 100  0.0 ps
+14.2  0.0 bash
+ 0.1  0.0 systemd-resolve
+ 0.1  0.0 ptp4l
+ 0.0  0.0 dbus-broker
+ 0.0  0.1 systemd
+ 0.0  0.0 rcu_preempt
+ 0.0  0.1 sshd-session
+ 0.0  0.0 kworker/u32:4-thermal_events
+ 0.0  0.0 systemd-timesyn
+ 0.0  0.0 bash
+ 0.0  0.0 kworker/u32:3-flush-179:0
+ 0.0  0.0 pr/ttyS2
+ 0.0  0.1 systemd-journal

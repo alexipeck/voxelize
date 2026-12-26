@@ -1,0 +1,12 @@
+scans=10 voxel=0.2 hemisphere rays=2298883 rays/scan=229888 cell events=183282371 cells/ray=79.7
+1 traversal only                     1.962 s    93.4 M cell events/s   10.7 ns/event  1.172 M rays/s
+dense box 409x152x35 = 2.2 M voxels
+2 traversal + flat array             2.305 s    79.5 M cell events/s   12.6 ns/event  0.998 M rays/s
+3 traversal + HashMap per voxel     15.631 s    11.7 M cell events/s   85.3 ns/event  0.147 M rays/s
+4 voxelize writer + publish          9.013 s    20.3 M cell events/s   49.2 ns/event  0.255 M rays/s
+per scan: 18.33 M cell events, 0.993 M distinct voxels, 18.5 events per distinct voxel
+  0-2 m    events  18.1%  distinct   0.2%  1495.9 events per distinct voxel
+  2-5 m    events  26.5%  distinct   3.0%   163.2 events per distinct voxel
+  5-10 m   events  32.0%  distinct  17.5%    33.7 events per distinct voxel
+  10-20 m  events  18.9%  distinct  48.6%     7.2 events per distinct voxel
+  20-40 m  events   4.5%  distinct  30.6%     2.7 events per distinct voxel

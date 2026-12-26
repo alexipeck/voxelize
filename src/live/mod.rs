@@ -6,6 +6,7 @@ mod error;
 mod geometry;
 mod model;
 mod paired;
+pub mod persist;
 mod point;
 mod published;
 mod ray;

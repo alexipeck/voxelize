@@ -1,0 +1,2 @@
+rays-max-hemisphere-x2: 2 scenes, 0.52 M inputs/s together
+rays-max-hemisphere-x4: 4 scenes, 1.04 M inputs/s together

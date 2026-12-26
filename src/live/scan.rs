@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use super::chunk::WorkingChunk;
 use super::dda::{GridRay, RayCellContext, RayCellRole, walk};
 use super::error::LiveError;
-use super::geometry::{ChunkKey, VoxelGeometry};
+use super::geometry::{ChunkKey, VoxelGeometry, VoxelKey};
 use super::model::RayUpdateModel;
 use super::ray::{RaySceneWriter, attach_stats, segment_length};
 use super::stats::BatchStats;
@@ -62,10 +62,38 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
         hits: &[[f64; 3]],
         threads: usize,
     ) -> Result<BatchStats, LiveError> {
-        self.scan_timing = ScanTiming::default();
         if self.max_chunks.is_some() {
+            self.scan_timing = ScanTiming::default();
             return self.insert_rays_from_source(source, hits);
         }
+        self.scan_inner(source, hits, threads, false)
+    }
+
+    /// Rays from `source` to each of `ends` that met nothing: every voxel a ray crosses, its end's
+    /// included, counts one free event and none a hit (a beam with no return, cleared to a set range).
+    /// With a free range a longer ray is walked only that far. Scan path only: with `max_chunks` set
+    /// nothing is inserted and every ray is counted invalid.
+    pub fn insert_free_scan_from_source_threads(
+        &mut self,
+        source: [f64; 3],
+        ends: &[[f64; 3]],
+        threads: usize,
+    ) -> Result<BatchStats, LiveError> {
+        if self.max_chunks.is_some() {
+            self.scan_timing = ScanTiming::default();
+            return Ok(BatchStats { input: ends.len() as u64, invalid: ends.len() as u64, ..BatchStats::default() });
+        }
+        self.scan_inner(source, ends, threads, true)
+    }
+
+    fn scan_inner(
+        &mut self,
+        source: [f64; 3],
+        hits: &[[f64; 3]],
+        threads: usize,
+        free_only: bool,
+    ) -> Result<BatchStats, LiveError> {
+        self.scan_timing = ScanTiming::default();
         let mut stats = BatchStats {
             input: hits.len() as u64,
             ..BatchStats::default()
@@ -79,6 +107,8 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
             range: self.range,
             cell_cap: self.cell_cap,
             metric_length: self.model.needs_metric_length(),
+            free_range: self.free_range,
+            free_only,
         };
         for batch in hits.chunks(SCAN_BATCH_RAYS) {
             let per_slice = batch.len().div_ceil(threads).max(1);
@@ -165,6 +195,9 @@ struct RayLimits {
     range: Option<RangeFilter>,
     cell_cap: u64,
     metric_length: bool,
+    free_range: Option<f64>,
+    // Every cell free, the end's too, and no hit: rays with no return.
+    free_only: bool,
 }
 
 /// Counts of one scan's events per voxel, in blocks aligned with the map's chunks.
@@ -278,7 +311,15 @@ impl<const SIDE: usize> ScanAccumulator<SIDE> {
                     }
                 }
             }
-            let Ok(grid) = GridRay::new(&limits.geometry, source, *hit) else {
+            // With a free range, a longer ray walks only its first `free_range` metres, all free, and its end
+            // cell counts one hit on its own.
+            let cut = limits.free_range.and_then(|r| {
+                let d = [hit[0] - source[0], hit[1] - source[1], hit[2] - source[2]];
+                let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+                (len > r).then(|| [source[0] + d[0] * r / len, source[1] + d[1] * r / len, source[2] + d[2] * r / len])
+            });
+            let end = cut.unwrap_or(*hit);
+            let Ok(grid) = GridRay::new(&limits.geometry, source, end) else {
                 stats.invalid += 1;
                 continue;
             };
@@ -301,8 +342,7 @@ impl<const SIDE: usize> ScanAccumulator<SIDE> {
                 }
             }
             let step_limit = u64::try_from(upper.saturating_add(8)).unwrap_or(u64::MAX);
-            let walked = walk(&grid, None, step_limit, |event: RayCellContext| {
-                let key = event.key;
+            let mut count = |key: VoxelKey, free: bool| {
                 let chunk = ChunkKey {
                     x: key.x >> shift,
                     y: key.y >> shift,
@@ -326,9 +366,17 @@ impl<const SIDE: usize> ScanAccumulator<SIDE> {
                 };
                 let local =
                     ((key.x & mask) + side * ((key.y & mask) + side * (key.z & mask))) as usize;
-                counts[index * Self::CELLS + local][(event.role == RayCellRole::Free) as usize] +=
-                    1;
+                counts[index * Self::CELLS + local][free as usize] += 1;
+            };
+            let walked = walk(&grid, None, step_limit, |event: RayCellContext| {
+                count(event.key, limits.free_only || cut.is_some() || event.role == RayCellRole::Free)
             });
+            if walked.is_ok() && cut.is_some() && !limits.free_only {
+                match limits.geometry.voxel_key(*hit) {
+                    Ok(key) => count(key, false),
+                    Err(err) => return (stats, Some(err)),
+                }
+            }
             match walked {
                 Ok(_) => stats.accepted += 1,
                 Err(err) => return (stats, Some(err)),
@@ -593,6 +641,48 @@ mod tests {
             };
         }
         (cells(&reader), stats)
+    }
+
+    #[test]
+    fn free_range_votes_free_only_near_the_source_and_keeps_the_hit() {
+        let geometry = VoxelGeometry::new([0.0; 3], 0.2).unwrap();
+        let config = RaySceneConfig { free_range: Some(2.0), ..RaySceneConfig::default() };
+        let (mut writer, reader) = open_ray_scene(geometry, &config, VoteModel::default()).unwrap();
+        let source = [0.1, 0.1, 0.1];
+        writer.insert_scan_from_source_threads(source, &[[10.1, 0.1, 0.1], [1.1, 0.1, 0.1]], 1).unwrap();
+        writer.publish().unwrap();
+        let map: HashMap<_, _> = cells(&reader).into_iter().collect();
+        let at = |x: i64| map.get(&VoxelKey { x, y: 0, z: 0 }).copied().unwrap_or_default();
+        // The long ray: free over its first 2 m (cells 0..=10), nothing between, its end a hit.
+        assert!(at(0).misses > 0 && at(9).misses > 0);
+        assert_eq!(at(20), Votes::default());
+        assert_eq!(at(49), Votes::default());
+        assert!(at(50).hits > 0 && at(50).misses == 0);
+        // The short ray is walked whole, as without a free range.
+        assert!(at(5).hits > 0);
+        // A free range must be positive and finite.
+        assert!(RaySceneConfig { free_range: Some(0.0), ..RaySceneConfig::default() }.validate().is_err());
+    }
+
+    #[test]
+    fn free_scan_votes_free_to_the_end_and_never_a_hit() {
+        let geometry = VoxelGeometry::new([0.0; 3], 0.2).unwrap();
+        let (mut writer, reader) = open_ray_scene(geometry, &RaySceneConfig::default(), VoteModel::default()).unwrap();
+        let source = [0.1, 0.1, 0.1];
+        // A hit at 1 m, then a ray with no return through it to 4 m.
+        writer.insert_scan_from_source_threads(source, &[[1.1, 0.1, 0.1]], 1).unwrap();
+        let stats = writer.insert_free_scan_from_source_threads(source, &[[4.1, 0.1, 0.1]], 1).unwrap();
+        writer.publish().unwrap();
+        assert_eq!(stats.hits_applied, 0);
+        let map: HashMap<_, _> = cells(&reader).into_iter().collect();
+        let at = |x: i64| map.get(&VoxelKey { x, y: 0, z: 0 }).copied().unwrap_or_default();
+        // Free along the whole ray, its end included; beyond it, unknown.
+        assert!(at(2).misses > 0 && at(2).hits == 0);
+        assert!(at(20).misses > 0 && at(20).hits == 0);
+        assert_eq!(at(21), Votes::default());
+        // The voxel hit before keeps its hit, with a free vote beside it.
+        assert!(at(5).hits > 0 && at(5).misses > 0, "{:?}", at(5));
+        assert!(crate::live::BlockedRule::any_hit().is_blocked(at(5)));
     }
 
     #[test]

@@ -1,0 +1,11 @@
+# bench_scan rays-paced-hemisphere
+args=Args { mode: Rays, voxel: 0.2, rate: 2300000.0, scan_hz: 10.0, max_range: 40.0, elevation_min: 0.0, elevation_max: 90.0, paced: true, seconds: 5.0, publish_hz: 10.0, speed: 4.0, chunk_side: 16, model: Votes, decay: None, clear: Clear(Some(ClearRule { max_hit_votes: 0.25, min_miss_votes: 1.0, max_hit_units: 64, min_miss_units: 256 })), observer: None, observer_hz: 5.0, observer_radius: 20.0, observer_lookups: 1000000, seed: 7, label: "rays-paced-hemisphere", table_header: false }
+sensor channels=128 elevation_deg=(0.0, 90.0) azimuth_steps=1826 fired_per_scan=233728 returns_per_scan=230419 scans_cast=30 cast_s=0.96
+cells_per_ray_mean=74.6 cells_per_ray_p95=166
+wall_s=5.37 scans=6 input=1378839 accepted=1378839 input_per_s=256961 accepted_per_s=256961
+cell_events=107958145 cell_events_per_s=20119121 free_events=106579306 hit_events=1378839 newly_observed=1316832
+scan_ingest_ms p50=869.78 p99=961.97 max=961.97 late_scans=5 max_lag_ms=3968.5
+publish count=6 chunks_per_publish=623 ms p50=12.659 p95=13.273 p99=13.273 max=13.273
+cpu_s writer=5.35 producer=0.02 observer=n/a process=5.36 writer_busy=0.997 process_core_equivalents=0.999
+memory rss_mb=154.4 hwm_mb=191.5 working_chunks=681 observed_cells=1316832 est_working_mb=20.8 est_published_mb=20.8 generation=6
+row: | rays-paced-hemisphere | Rays | 0.2 | true | 0.26 | 75 | 20.1 | 1.00 | 13.27 | 5 | 154 | - |
