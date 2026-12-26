@@ -120,7 +120,7 @@ Findings for its maintainer. Each is marked *checked* once the integration has r
 3. **An ordered chain cannot hand back a final state** (*expected*; the guide lists "a final state from `join`" as not built for descriptions and "untested" for ordered graphs). The file run's grid therefore lives on the calling thread, not in a stage.
 4. **The dependency set is heavy for a small user** (*checked*): `serde`, `serde_json` and a procedural-macro crate come with every use.
 5. **The sender for ordered work cannot refuse, only wait** (*checked in the source of 0.1.0*: `EpochSender` has `send`, `send_with_seq` and `close_epoch`, and `send` waits when the window of open epochs is full). A sensor thread that must never wait therefore needs its own count of what is in flight. `ScanPipeline` keeps one. A `try_send`, or a way to ask whether `send` would wait, would remove it.
-6. **A stage's state does not survive a failure** (*read in the documentation of `Node::cleanup`, not tried*: after an abort or a failure the states are dropped without `cleanup`). A map that took a flight to build must not be lost because a worker failed. So the writer is not the state of the `merge` stage: it sits beside the pipeline behind a lock that nothing contends for, and `finish` hands it back on every path. The documentation of `ordered_node` says `join` can return its state; that was not tried, for the same reason.
+6. **A stage's state does not survive a failure** (*read in the documentation of `Node::cleanup`*: after an abort or a failure the states are dropped without `cleanup`). A map that took a flight to build must not be lost because a worker failed. So the writer is not the state of the `merge` stage: it sits beside the pipeline behind a lock that nothing contends for, and `finish` hands it back on every path. A test makes the stage panic and gets the writer back that way. The documentation of `ordered_node` says `join` can return its state after a clean end; that was not tried, because it does not cover a failure.
 
 ## Order of the work
 
@@ -178,6 +178,7 @@ Reading and decompressing the LAZ file on one thread is the limit: that thread n
 - `the_pool_counts_a_scan_of_more_than_one_batch` also sends the 1,052,577-ray scan through the pipeline: two batches, one report, the same map.
 - `the_pipeline_matches_the_writers_own_calls_for_every_kind_of_scan`: 15 scans (returns, rays without a return, no rays), a free-space range limit, a publication after every sixth scan, handed over with `try_submit` and offered again when handed back. Same map, same per-scan results, same publication count as the writer's own calls; reports in scan order; the writer works on after `finish`.
 - `a_full_pipeline_hands_the_scan_back`: a pipeline allowed to hold no scan hands back the very scan it was given.
+- `a_pipeline_that_fails_still_hands_the_writer_back`: a vote model made to panic stops the `merge` stage in the second scan. The next scan is handed back, `finish` names the stage that failed and returns the writer, and readers still see the map as published after the first scan.
 - Shown to see a difference: with one ray dropped from each slice, four tests fail; with a long scan reported after its first batch, the two-batch test fails.
 
 **Time per scan:** not measured yet. `examples/bench_scan_engines` and `scripts/bench_live.py` time every engine in turn (count, insert, the time from a scan being ready until it is in the published map, the wall time of a run a scan, peak memory) and check that every run ends with the same map. The order of the work changed here: the pool and the pipeline were built before the cost of making threads was measured, because no timing could be taken on the desktop. First its memory was being tested; since then other work has kept it loaded and hot. Whether the pool and the pipeline are kept is still decided by the figures.
@@ -192,4 +193,4 @@ The whole test suite at `d390b4d` (the file run's engines and the count pool), o
 2. `both_engines_build_the_same_grid` on the forest plot (`VOXELAZ_TEST_CLOUD`).
 3. The file comparison of the three tools on the forest plot.
 4. Every timing.
-5. The `ScanPipeline` tests.
+5. The `ScanPipeline` tests (six, counting the two it shares with the other engines).

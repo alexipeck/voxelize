@@ -1083,6 +1083,80 @@ mod tests {
         assert!(reader.generation() > own.2);
     }
 
+    // A vote model that panics when told to, to make a stage of the pipeline fail.
+    #[cfg(feature = "pipefitter")]
+    struct Fragile {
+        votes: VoteModel,
+        fail: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    #[cfg(feature = "pipefitter")]
+    impl RayUpdateModel for Fragile {
+        type Cell = Votes;
+
+        fn update(&mut self, cell: &mut Votes, event: RayCellContext) {
+            self.votes.update(cell, event)
+        }
+    }
+
+    #[cfg(feature = "pipefitter")]
+    impl CountedRayModel for Fragile {
+        fn apply_counts(&self, cell: &mut Votes, hits: u32, misses: u32) {
+            assert!(
+                !self.fail.load(std::sync::atomic::Ordering::Relaxed),
+                "the model failed on purpose"
+            );
+            self.votes.apply_counts(cell, hits, misses)
+        }
+    }
+
+    // A stage that panics stops the pipeline. The writer still comes back, with the
+    // scans merged before it, and the published map is the one from before the failure.
+    #[cfg(feature = "pipefitter")]
+    #[test]
+    fn a_pipeline_that_fails_still_hands_the_writer_back() {
+        let geometry = VoxelGeometry::new([0.1, -0.2, 0.05], 0.25).unwrap();
+        let config = RaySceneConfig::default();
+        let all = scans();
+        // The map after the first scan alone.
+        let first = {
+            let (mut writer, reader) =
+                open_ray_scene(geometry, &config, VoteModel::default()).unwrap();
+            let (source, hits) = &all[0];
+            writer.insert_rays_from_source(*source, hits).unwrap();
+            writer.publish().unwrap();
+            cells(&reader)
+        };
+        let fail = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let model = Fragile {
+            votes: VoteModel::default(),
+            fail: std::sync::Arc::clone(&fail),
+        };
+        let (writer, reader) = open_ray_scene(geometry, &config, model).unwrap();
+        let mut pipeline = ScanPipeline::start(writer, ScanPipelineOptions::threads(3));
+        let mut scans = all
+            .into_iter()
+            .map(|(source, hits)| Scan::returns(source, hits));
+        pipeline.submit(scans.next().unwrap()).unwrap();
+        assert!(pipeline.report().unwrap().result.is_ok());
+
+        fail.store(true, std::sync::atomic::Ordering::Relaxed);
+        pipeline.submit(scans.next().unwrap()).unwrap();
+        assert_eq!(pipeline.report(), None);
+        let refused = scans.next().unwrap();
+        let ends = std::sync::Arc::clone(&refused.ends);
+        match pipeline.submit(refused) {
+            Err(SubmitError::Stopped(back)) => assert!(std::sync::Arc::ptr_eq(&back.ends, &ends)),
+            other => panic!("{other:?}"),
+        }
+        let finished = pipeline.finish();
+        let failure = finished.failure.expect("the pipeline failed");
+        assert!(failure.contains("merge"), "{failure}");
+        assert!(finished.reports.is_empty());
+        assert!(finished.writer.observed_cells() >= first.len() as u64);
+        assert_eq!(cells(&reader), first);
+    }
+
     // A pipeline that may hold no scan hands every scan back, the same one.
     #[cfg(feature = "pipefitter")]
     #[test]
