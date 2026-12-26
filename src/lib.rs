@@ -1,8 +1,12 @@
 mod cancel;
 mod classification;
 mod error;
+#[cfg(feature = "pipefitter")]
+mod file_pipefitter;
 pub mod live;
 mod pipeline;
+#[cfg(test)]
+mod test_support;
 mod voxel_grid;
 
 pub use cancel::CancellationToken;
@@ -36,7 +40,32 @@ impl VoxelizeConfig {
     }
 }
 
+/// Which implementation carries the file run's threads. Every engine gives the same
+/// grid, and so the same output points in the same order within each block of the grid.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum FileEngine {
+    /// Two hand-made threads joined by two channels: one reads and decodes, the other
+    /// fills the grid and writes.
+    #[default]
+    Threads,
+    /// A Pipefitter pipeline: a reader thread, a `decode` stage that Pipefitter sizes,
+    /// and the calling thread filling the grid in file order.
+    #[cfg(feature = "pipefitter")]
+    Pipefitter,
+}
+
 pub fn voxelize(input: &Path, output: &Path, config: &VoxelizeConfig) -> Result<()> {
+    voxelize_with_engine(input, output, config, FileEngine::default())
+}
+
+/// `voxelize` on the engine given.
+pub fn voxelize_with_engine(
+    input: &Path,
+    output: &Path,
+    config: &VoxelizeConfig,
+    engine: FileEngine,
+) -> Result<()> {
     if config.voxel_size <= 0.0 {
         return Err(VoxelizeError::InvalidVoxelSize);
     }
@@ -52,6 +81,35 @@ pub fn voxelize(input: &Path, output: &Path, config: &VoxelizeConfig) -> Result<
         bounds.max.y - bounds.min.y,
         bounds.max.z - bounds.min.z,
     ];
+
+    match engine {
+        FileEngine::Threads => {}
+        #[cfg(feature = "pipefitter")]
+        FileEngine::Pipefitter => {
+            let result = file_pipefitter::build_grid(
+                input,
+                origin,
+                dimensions,
+                config.voxel_size,
+                config.classification_filter,
+                config.counts_as_intensity,
+                &config.cancel,
+            )
+            .and_then(|grid| {
+                pipeline::write_grid(
+                    grid,
+                    output,
+                    header,
+                    config.counts_as_intensity,
+                    &config.cancel,
+                )
+            });
+            if matches!(result, Err(VoxelizeError::Cancelled)) {
+                let _ = std::fs::remove_file(output);
+            }
+            return result;
+        }
+    }
 
     let (producer, consumer) = run_pipeline(
         input,

@@ -29,9 +29,15 @@ harness = false
 name = "live_publication"
 harness = false
 
+[features]
+# The file run and the live run on Pipefitter pipelines, selectable beside the hand-made
+# threads. Off by default: see docs/pipefitter-integration.md.
+pipefitter = ["dep:pipefitter"]
+
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
 las = { version = "0.11.3", features = ["laz"] }
 thiserror = "2.0.21"
 ctrlc = "3.5.4"
+pipefitter = { version = "0.1", optional = true }

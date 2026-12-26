@@ -31,6 +31,12 @@ pub enum VoxelizeError {
 
     #[error("operation cancelled")]
     Cancelled,
+
+    /// The Pipefitter engine itself failed: a thread could not be started, or a stage
+    /// panicked. A stage's own error is returned as the variant it is.
+    #[cfg(feature = "pipefitter")]
+    #[error("pipeline failed: {0}")]
+    Pipeline(String),
 }
 
 pub(crate) fn join_consumer(handle: std::thread::JoinHandle<Result<()>>) -> Result<()> {

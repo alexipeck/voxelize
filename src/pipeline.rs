@@ -30,7 +30,7 @@ fn create_channels() -> PipelineChannels {
     }
 }
 
-fn is_cancelled(cancel: &Option<CancellationToken>) -> bool {
+pub(crate) fn is_cancelled(cancel: &Option<CancellationToken>) -> bool {
     cancel.as_ref().is_some_and(|t| t.is_cancelled())
 }
 
@@ -136,10 +136,36 @@ fn run_consumer(
     counts_as_intensity: bool,
     cancel: Option<CancellationToken>,
 ) -> Result<()> {
+    let grid = fill_grid(
+        a_rx,
+        b_tx,
+        origin,
+        dimensions,
+        voxel_size,
+        classification_filter,
+        counts_as_intensity,
+        &cancel,
+    )?;
+    write_grid(grid, &output, header, counts_as_intensity, &cancel)
+}
+
+/// The consumer's first half: every point the producer sends goes into the grid, in the
+/// order sent, and its buffer goes back to the producer.
+#[allow(clippy::too_many_arguments)]
+fn fill_grid(
+    a_rx: Receiver<Vec<Point>>,
+    b_tx: mpsc::Sender<Vec<Point>>,
+    origin: [f64; 3],
+    dimensions: [f64; 3],
+    voxel_size: f64,
+    classification_filter: ClassificationFilter,
+    counts_as_intensity: bool,
+    cancel: &Option<CancellationToken>,
+) -> Result<VoxelGrid> {
     let mut grid = VoxelGrid::new(origin, dimensions, voxel_size, counts_as_intensity)?;
 
     while let Ok(buffer) = a_rx.recv() {
-        if is_cancelled(&cancel) {
+        if is_cancelled(cancel) {
             drop(b_tx);
             return Err(VoxelizeError::Cancelled);
         }
@@ -154,17 +180,28 @@ fn run_consumer(
     }
 
     drop(b_tx);
+    Ok(grid)
+}
 
-    if is_cancelled(&cancel) {
+/// The second half of the file run, the same for every engine: walks the grid and writes
+/// one point per voxel. A cancelled run leaves no output file.
+pub(crate) fn write_grid(
+    grid: VoxelGrid,
+    output: &Path,
+    header: Header,
+    counts_as_intensity: bool,
+    cancel: &Option<CancellationToken>,
+) -> Result<()> {
+    if is_cancelled(cancel) {
         return Err(VoxelizeError::Cancelled);
     }
 
     let point_format = *header.point_format();
-    let mut writer = Writer::from_path(&output, header)?;
+    let mut writer = Writer::from_path(output, header)?;
     let mut emitted = 0usize;
     let drain_result = grid.drain(|voxel_point| {
         emitted += 1;
-        if emitted.is_multiple_of(DRAIN_CANCEL_CHECK_INTERVAL) && is_cancelled(&cancel) {
+        if emitted.is_multiple_of(DRAIN_CANCEL_CHECK_INTERVAL) && is_cancelled(cancel) {
             return Err(VoxelizeError::Cancelled);
         }
         let point = voxel_point_to_las_point(&voxel_point, &point_format, counts_as_intensity);
@@ -173,11 +210,79 @@ fn run_consumer(
 
     if matches!(drain_result, Err(VoxelizeError::Cancelled)) {
         drop(writer);
-        let _ = std::fs::remove_file(&output);
+        let _ = std::fs::remove_file(output);
         return Err(VoxelizeError::Cancelled);
     }
 
     drain_result?;
     writer.close()?;
     Ok(())
+}
+
+/// The grid the hand-made threads build for `input`, without writing it: the producer on
+/// a thread of its own as in `run_pipeline`, the consumer's first half on this one. For
+/// tests that compare engines.
+#[cfg(test)]
+pub(crate) fn build_grid_threads(
+    input: &Path,
+    origin: [f64; 3],
+    dimensions: [f64; 3],
+    voxel_size: f64,
+    classification_filter: ClassificationFilter,
+    counts_as_intensity: bool,
+) -> Result<VoxelGrid> {
+    let input = input.to_path_buf();
+    let channels = create_channels();
+    let producer =
+        std::thread::spawn(move || run_producer(&input, channels.a_tx, channels.b_rx, None));
+    let grid = fill_grid(
+        channels.a_rx,
+        channels.b_tx,
+        origin,
+        dimensions,
+        voxel_size,
+        classification_filter,
+        counts_as_intensity,
+        &None,
+    );
+    crate::error::join_producer(producer)?;
+    grid
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::write_cloud;
+
+    // The output file's order differs between runs, but only in the order of the grid's
+    // top-level blocks: read out in sorted block order, two runs give the same list.
+    #[test]
+    fn two_runs_of_the_hand_made_engine_build_the_same_grid() {
+        let cloud = write_cloud("laz", 1, 90_000, 11);
+        let header = las::Reader::from_path(&cloud.0).unwrap().header().clone();
+        let bounds = header.bounds();
+        let origin = [bounds.min.x, bounds.min.y, bounds.min.z];
+        let dimensions = [
+            bounds.max.x - bounds.min.x,
+            bounds.max.y - bounds.min.y,
+            bounds.max.z - bounds.min.z,
+        ];
+        for counts in [false, true] {
+            let build = || {
+                build_grid_threads(
+                    &cloud.0,
+                    origin,
+                    dimensions,
+                    0.1,
+                    ClassificationFilter::all(),
+                    counts,
+                )
+                .unwrap()
+                .drain_sorted()
+            };
+            let first = build();
+            assert!(first.len() > 1_000);
+            assert!(first == build(), "counts {counts}");
+        }
+    }
 }

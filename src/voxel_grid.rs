@@ -360,4 +360,91 @@ impl VoxelGrid {
             q
         }
     }
+
+    /// Every voxel as `drain` gives it, but with the top-level blocks taken in sorted key
+    /// order instead of the hash map's. Two grids that hold the same voxels, in the same
+    /// order inside every block, give the same list. For tests that compare engines.
+    #[cfg(test)]
+    pub(crate) fn drain_sorted(mut self) -> Vec<(u64, u64, u64, u16)> {
+        let mut keys: Vec<_> = self.roots.keys().copied().collect();
+        keys.sort_unstable();
+        let mut voxels = Vec::new();
+        for key in keys {
+            let root = self.roots.remove(&key).expect("key taken from the map");
+            let mut single = Self {
+                roots: std::collections::HashMap::new(),
+                origin_meters: self.origin_meters,
+                dimensions_meters: self.dimensions_meters,
+                voxel_size: self.voxel_size,
+                inverse_voxel_size: self.inverse_voxel_size,
+                counts_as_intensity: self.counts_as_intensity,
+                top_stride: self.top_stride,
+                middle_stride: self.middle_stride,
+                leaf_stride: self.leaf_stride,
+                level1_children_per_axis: self.level1_children_per_axis,
+                level2_children_per_axis: self.level2_children_per_axis,
+                level1_len: self.level1_len,
+                level2_len: self.level2_len,
+                leaf_len: self.leaf_len,
+            };
+            single.roots.insert(key, root);
+            single
+                .drain(|point| {
+                    voxels.push((
+                        point.x.to_bits(),
+                        point.y.to_bits(),
+                        point.z.to_bits(),
+                        point.count,
+                    ));
+                    Ok(())
+                })
+                .expect("the visitor does not fail");
+        }
+        voxels
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // `drain_sorted` is `drain` with the blocks in a fixed order: the same voxels and
+    // counts, and the same list for the same insertions whatever the hash map's seed.
+    #[test]
+    fn sorted_drain_holds_what_drain_holds() {
+        let build = || {
+            let mut grid = VoxelGrid::new([0.0; 3], [90.0, 70.0, 30.0], 0.5, true).unwrap();
+            let mut state = 0x2545_f491_4f6c_dd1d_u64;
+            let mut unit = || {
+                state = state
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1);
+                f64::from((state >> 33) as u32) / f64::from(u32::MAX >> 1)
+            };
+            for _ in 0..40_000 {
+                grid.insert(unit() * 90.0, unit() * 70.0, unit() * 30.0);
+            }
+            grid
+        };
+        let sorted = build().drain_sorted();
+        assert!(sorted == build().drain_sorted());
+        let mut drained = Vec::new();
+        build()
+            .drain(|point| {
+                drained.push((
+                    point.x.to_bits(),
+                    point.y.to_bits(),
+                    point.z.to_bits(),
+                    point.count,
+                ));
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(drained.len(), sorted.len());
+        assert!(drained.iter().map(|v| u64::from(v.3)).sum::<u64>() == 40_000);
+        let mut expected = sorted.clone();
+        expected.sort_unstable();
+        drained.sort_unstable();
+        assert!(drained == expected);
+    }
 }
