@@ -12,6 +12,8 @@ mod published;
 mod ray;
 mod scan;
 #[cfg(feature = "pipefitter")]
+mod scan_pipeline;
+#[cfg(feature = "pipefitter")]
 mod scan_pool;
 mod stats;
 mod store;
@@ -38,5 +40,9 @@ pub use point::{
 pub use published::{Changes, PublishedSnapshot, SceneReader};
 pub use ray::{RayObservation, RaySceneWriter, open_ray_scene};
 pub use scan::{CountedRayModel, SCAN_BATCH_RAYS, ScanEngine, ScanTiming};
+#[cfg(feature = "pipefitter")]
+pub use scan_pipeline::{
+    FinishedScans, Scan, ScanKind, ScanPipeline, ScanPipelineOptions, ScanReport, SubmitError,
+};
 pub use stats::{BatchStats, InsertStats, PublishStats, SceneMemoryStats};
 pub use votes::{BlockedRule, VoteDecay, VoteModel, Votes};

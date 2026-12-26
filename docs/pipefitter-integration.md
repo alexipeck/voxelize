@@ -99,7 +99,7 @@ flowchart LR
 
 - One group per scan, one item per slice of its rays. `count` works on the slices in parallel.
 - `merge` is an ordered stage that owns the writer. It takes the slices in slice order, adds them to the map, publishes when due and emits one report per scan. The map therefore does not depend on how many workers counted.
-- The input is bounded and fed with `try_send`, so a sensor thread is never held up: a scan that does not fit is handed back and counted.
+- The input is bounded, so a sensor thread is never held up: `try_submit` hands back a scan that does not fit, and counts it. Pipefitter's sender for ordered work can only wait, so the pipeline keeps its own count of the scans it holds (see "What Pipefitter lacks").
 - While `merge` finishes scan *k*, `count` can already work on scan *k+1*. Today nothing overlaps.
 
 This is a new, optional way to drive the writer (`ScanPipeline`), beside the existing calls, so the hand-made path stays as it is. It replaces what `bench_scan` does by hand: its producer thread, its bounded channel and its buffer hand-back.
@@ -119,6 +119,8 @@ Findings for its maintainer. Each is marked *checked* once the integration has r
 2. **With ordered results, the source cannot be a stage** (*expected*). A stage that reads a file would take one input and emit every block, and all of them would be one ordered group, held whole. So the reader has to be a thread of ours.
 3. **An ordered chain cannot hand back a final state** (*expected*; the guide lists "a final state from `join`" as not built for descriptions and "untested" for ordered graphs). The file run's grid therefore lives on the calling thread, not in a stage.
 4. **The dependency set is heavy for a small user** (*checked*): `serde`, `serde_json` and a procedural-macro crate come with every use.
+5. **The sender for ordered work cannot refuse, only wait** (*checked in the source of 0.1.0*: `EpochSender` has `send`, `send_with_seq` and `close_epoch`, and `send` waits when the window of open epochs is full). A sensor thread that must never wait therefore needs its own count of what is in flight. `ScanPipeline` keeps one. A `try_send`, or a way to ask whether `send` would wait, would remove it.
+6. **A stage's state does not survive a failure** (*read in the documentation of `Node::cleanup`, not tried*: after an abort or a failure the states are dropped without `cleanup`). A map that took a flight to build must not be lost because a worker failed. So the writer is not the state of the `merge` stage: it sits beside the pipeline behind a lock that nothing contends for, and `finish` hands it back on every path. The documentation of `ordered_node` says `join` can return its state; that was not tried, for the same reason.
 
 ## Order of the work
 
@@ -168,12 +170,26 @@ Reading and decompressing the LAZ file on one thread is the limit: that thread n
 - `the_pool_counts_a_scan_of_more_than_one_batch`: a scan of 1,052,577 rays (two batches) gives the same map and statistics on both engines.
 - The tests are shown to see a difference. With one ray dropped from each slice sent to the pool, the four tests above fail. With the second batch counted from the wrong place, the last one fails.
 
-**Time per scan:** not measured yet. The order of the work changed here: the pool (step 5) was built before the cost of making threads was measured (step 4), because no timing may be taken on the desktop while its memory is being tested. Whether the pool is kept is still decided by the figures.
+**Built, scan after scan:** `ScanPipeline` in `src/live/scan_pipeline.rs`, with the feature. It takes a writer and gives it back at `finish`. A scan is handed over with `try_submit` (never waits; hands the scan back when the pipeline holds its limit) or `submit` (waits for room). A `count` stage of *n* workers counts the scan's slices. An ordered `merge` stage merges them in scan order with the writer's own merge code, publishes after every *k* scans and emits one report per scan: what the writer's own call would have returned, the publication, and the times. Scans of rays without a return and scans without rays are taken too. A writer with a chunk limit inserts ray by ray, so for it each scan goes to the `merge` stage whole.
+
+**Same scene, scan after scan** (desktop, preliminary):
+
+- The pipeline is one more engine in `scan_insertion_matches_per_ray_insertion` and in `every_scan_engine_saves_the_same_map`: the same map, statistics and saved bytes as per-ray insertion, for 1, 3 and 8 threads.
+- `the_pool_counts_a_scan_of_more_than_one_batch` also sends the 1,052,577-ray scan through the pipeline: two batches, one report, the same map.
+- `the_pipeline_matches_the_writers_own_calls_for_every_kind_of_scan`: 15 scans (returns, rays without a return, no rays), a free-space range limit, a publication after every sixth scan, handed over with `try_submit` and offered again when handed back. Same map, same per-scan results, same publication count as the writer's own calls; reports in scan order; the writer works on after `finish`.
+- `a_full_pipeline_hands_the_scan_back`: a pipeline allowed to hold no scan hands back the very scan it was given.
+- Shown to see a difference: with one ray dropped from each slice, four tests fail; with a long scan reported after its first batch, the two-batch test fails.
+
+**Time per scan:** not measured yet. `examples/bench_scan_engines` and `scripts/bench_live.py` time every engine in turn (count, insert, the time from a scan being ready until it is in the published map, the wall time of a run a scan, peak memory) and check that every run ends with the same map. The order of the work changed here: the pool and the pipeline were built before the cost of making threads was measured, because no timing could be taken on the desktop. First its memory was being tested; since then other work has kept it loaded and hot. Whether the pool and the pipeline are kept is still decided by the figures.
+
+### Repeated on a second machine
+
+The whole test suite at `d390b4d` (the file run's engines and the count pool), on the laptop, twice: 72 + 2 + 1 tests without the feature and 78 + 2 + 1 with it, all passing both times. That covers `both_engines_build_the_same_grid` on the synthetic files and the count pool's four "same scene" tests. The laptop has been out of use since (it ran hot), so nothing later is repeated there.
 
 ### Not yet repeated on a second machine
 
 1. That the unchanged tool gives a different file on each run (the same set of points in another order).
-2. `both_engines_build_the_same_grid`, and the same test on the forest plot (`VOXELAZ_TEST_CLOUD`).
+2. `both_engines_build_the_same_grid` on the forest plot (`VOXELAZ_TEST_CLOUD`).
 3. The file comparison of the three tools on the forest plot.
 4. Every timing.
-5. The live run's four "same scene" tests above.
+5. The `ScanPipeline` tests.

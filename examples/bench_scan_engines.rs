@@ -12,6 +12,15 @@
 //! scan is nearly all hand-over, so the count time is what the engine itself costs:
 //! making the threads for `scoped`, a round trip through the standing pool for `pool`.
 //!
+//! `--engine pipeline` hands each scan to a `ScanPipeline` instead, which counts, merges
+//! and publishes on its own threads while the caller makes the next scan. For it the
+//! count time is summed over the workers, and there is no insert time.
+//!
+//! Two figures compare all engines. *In the map after* is the time from the moment a
+//! scan is ready (made, and with `--pace-hz` also due) until it is merged and
+//! published. *End to end* is the wall time of the whole run a scan, the making of the
+//! scans included. With `--pace-hz` scans are handed over at that rate and no faster.
+//!
 //! One process times one engine, so that its peak memory is that engine's.
 //! `scripts/bench_live.py` runs the engines in turn. The digest printed at the end is of
 //! the final map and must be the same for every engine.
@@ -25,8 +34,10 @@ use std::time::Instant;
 
 use clap::{Parser, ValueEnum};
 use voxelaz::live::{
-    RaySceneConfig, ScanEngine, SceneReader, VoteModel, Votes, VoxelGeometry, open_ray_scene,
+    RaySceneConfig, RaySceneWriter, SceneReader, VoteModel, Votes, VoxelGeometry, open_ray_scene,
 };
+#[cfg(feature = "pipefitter")]
+use voxelaz::live::{Scan, ScanEngine, ScanPipeline, ScanPipelineOptions};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 enum Engine {
@@ -36,6 +47,8 @@ enum Engine {
     Pool,
     /// The standing Pipefitter pool, the hits handed over in an `Arc`.
     PoolShared,
+    /// A `ScanPipeline`: count, merge and publish off the calling thread.
+    Pipeline,
 }
 
 #[derive(Parser, Debug)]
@@ -70,6 +83,12 @@ struct Args {
     /// Keep this many rays of each scan, spread evenly; 0 keeps all.
     #[arg(long, default_value_t = 0)]
     rays: usize,
+    /// Hand scans over at this rate and no faster; 0 hands each over as soon as it is made.
+    #[arg(long, default_value_t = 0.0)]
+    pace_hz: f64,
+    /// For `--engine pipeline`: scans it holds before the caller waits.
+    #[arg(long, default_value_t = 2)]
+    in_flight: usize,
     /// Write one row per scan here.
     #[arg(long)]
     csv: Option<std::path::PathBuf>,
@@ -92,12 +111,28 @@ impl Hits {
     }
 }
 
+#[derive(Clone, Copy, Default)]
 struct Row {
     rays: usize,
+    make_ns: u64,
     count_ns: u64,
     merge_ns: u64,
     insert_ns: u64,
     publish_ns: u64,
+    // From the scan being ready until it is merged and published.
+    ready_to_map_ns: u64,
+    late: bool,
+}
+
+/// What the scans go into.
+enum Sink {
+    Writer(Box<RaySceneWriter<VoteModel>>),
+    #[cfg(feature = "pipefitter")]
+    Pipeline(Box<ScanPipeline<VoteModel>>),
+}
+
+fn nanos(from: Instant, to: Instant) -> u64 {
+    to.saturating_duration_since(from).as_nanos() as u64
 }
 
 fn main() {
@@ -106,16 +141,10 @@ fn main() {
         eprintln!("--threads must be at least 1 and --scans more than --warm-up");
         std::process::exit(2);
     }
-    let engine = match args.engine {
-        Engine::Scoped => ScanEngine::Scoped,
-        #[cfg(feature = "pipefitter")]
-        Engine::Pool | Engine::PoolShared => ScanEngine::Pool,
-        #[cfg(not(feature = "pipefitter"))]
-        Engine::Pool | Engine::PoolShared => {
-            eprintln!("this build has no pool: build with --features pipefitter");
-            std::process::exit(2);
-        }
-    };
+    if cfg!(not(feature = "pipefitter")) && args.engine != Engine::Scoped {
+        eprintln!("this build has only --engine scoped: build with --features pipefitter");
+        std::process::exit(2);
+    }
 
     // One stretch of corridor, cast once and replayed shifted along x.
     let world = scene::Warehouse::new(args.seed);
@@ -132,13 +161,31 @@ fn main() {
     );
 
     let geometry = VoxelGeometry::new([0.0; 3], args.voxel).expect("voxel size");
+    #[cfg_attr(not(feature = "pipefitter"), allow(unused_mut))]
     let (mut writer, reader) =
         open_ray_scene(geometry, &RaySceneConfig::default(), VoteModel::default()).expect("scene");
-    writer.set_scan_engine(engine);
+    let mut sink = match args.engine {
+        #[cfg(feature = "pipefitter")]
+        Engine::Pipeline => {
+            let options = ScanPipelineOptions {
+                max_in_flight: args.in_flight,
+                ..ScanPipelineOptions::threads(args.threads)
+            };
+            Sink::Pipeline(Box::new(ScanPipeline::start(writer, options)))
+        }
+        #[cfg(feature = "pipefitter")]
+        Engine::Pool | Engine::PoolShared => {
+            writer.set_scan_engine(ScanEngine::Pool);
+            Sink::Writer(Box::new(writer))
+        }
+        _ => Sink::Writer(Box::new(writer)),
+    };
 
-    let mut rows = Vec::with_capacity(args.scans);
+    let mut rows = vec![Row::default(); args.scans];
     let started = Instant::now();
-    for index in 0..args.scans {
+    for (index, row) in rows.iter_mut().enumerate() {
+        // Making the scan is the caller's work on every engine.
+        let making = Instant::now();
         let scan = &period[index % per_period];
         let shift = (index / per_period) as f64 * scene::PERIOD_M;
         let source = [scan.pose[0] + shift, scan.pose[1], scan.pose[2]];
@@ -159,44 +206,98 @@ fn main() {
                     source[2] + f64::from(offset[2]),
                 ]
             });
-        // Making the scan is the caller's work on every engine, and is not timed.
         let hits = match args.engine {
-            Engine::PoolShared => Hits::Shared(points.collect()),
+            Engine::PoolShared | Engine::Pipeline => Hits::Shared(points.collect()),
             _ => Hits::Lent(points.collect()),
         };
-
-        let inserting = Instant::now();
-        let stats = match &hits {
-            Hits::Lent(hits) => writer.insert_scan_from_source_threads(source, hits, args.threads),
-            #[cfg(feature = "pipefitter")]
-            Hits::Shared(hits) => writer.insert_scan_shared(source, hits, args.threads),
-            #[cfg(not(feature = "pipefitter"))]
-            Hits::Shared(_) => unreachable!("no pool in this build"),
+        row.rays = hits.len();
+        let mut ready = Instant::now();
+        row.make_ns = nanos(making, ready);
+        if args.pace_hz > 0.0 {
+            let due = started + std::time::Duration::from_secs_f64(index as f64 / args.pace_hz);
+            row.late = ready > due + std::time::Duration::from_millis(1);
+            std::thread::sleep(due.saturating_duration_since(ready));
+            ready = ready.max(due);
         }
-        .expect("scan");
-        let publishing = Instant::now();
-        writer.publish_threads(args.threads).expect("publish");
-        let done = Instant::now();
-        assert_eq!(stats.input, hits.len() as u64);
-        let timing = writer.scan_timing();
-        rows.push(Row {
-            rays: hits.len(),
-            count_ns: timing.count_ns,
-            merge_ns: timing.merge_ns,
-            insert_ns: (publishing - inserting).as_nanos() as u64,
-            publish_ns: (done - publishing).as_nanos() as u64,
-        });
+
+        match &mut sink {
+            Sink::Writer(writer) => {
+                let inserting = Instant::now();
+                let stats = match &hits {
+                    Hits::Lent(hits) => {
+                        writer.insert_scan_from_source_threads(source, hits, args.threads)
+                    }
+                    #[cfg(feature = "pipefitter")]
+                    Hits::Shared(hits) => writer.insert_scan_shared(source, hits, args.threads),
+                    #[cfg(not(feature = "pipefitter"))]
+                    Hits::Shared(_) => unreachable!("no pool in this build"),
+                }
+                .expect("scan");
+                let publishing = Instant::now();
+                writer.publish_threads(args.threads).expect("publish");
+                let done = Instant::now();
+                assert_eq!(stats.input, hits.len() as u64);
+                let timing = writer.scan_timing();
+                row.count_ns = timing.count_ns;
+                row.merge_ns = timing.merge_ns;
+                row.insert_ns = nanos(inserting, publishing);
+                row.publish_ns = nanos(publishing, done);
+                row.ready_to_map_ns = nanos(ready, done);
+            }
+            #[cfg(feature = "pipefitter")]
+            Sink::Pipeline(pipeline) => {
+                let Hits::Shared(hits) = hits else {
+                    unreachable!("the pipeline takes shared hits")
+                };
+                // Waits while the pipeline holds `--in-flight` scans. The wait counts.
+                pipeline.submit(Scan::returns(source, hits)).expect("scan");
+                row.ready_to_map_ns = nanos(ready, Instant::now());
+            }
+        }
     }
+    // The pipeline works the scans it still holds, then hands its writer back.
+    #[cfg_attr(
+        not(feature = "pipefitter"),
+        allow(clippy::infallible_destructuring_match)
+    )]
+    let writer = match sink {
+        Sink::Writer(writer) => writer,
+        #[cfg(feature = "pipefitter")]
+        Sink::Pipeline(pipeline) => {
+            let finished = pipeline.finish();
+            assert_eq!(finished.failure, None);
+            assert_eq!(finished.reports.len(), rows.len());
+            for (row, report) in rows.iter_mut().zip(finished.reports) {
+                assert_eq!(report.result.expect("scan").input, row.rays as u64);
+                row.count_ns = report.count_ns;
+                row.merge_ns = report.merge_ns;
+                row.publish_ns = report.publish_ns;
+                row.ready_to_map_ns += report.latency_ns;
+            }
+            Box::new(finished.writer)
+        }
+    };
     let wall_s = started.elapsed().as_secs_f64();
 
     if let Some(path) = &args.csv {
         let mut file = std::io::BufWriter::new(std::fs::File::create(path).expect("csv file"));
-        writeln!(file, "scan,rays,count_ns,merge_ns,insert_ns,publish_ns").unwrap();
+        writeln!(
+            file,
+            "scan,rays,make_ns,count_ns,merge_ns,insert_ns,publish_ns,ready_to_map_ns,late"
+        )
+        .unwrap();
         for (index, row) in rows.iter().enumerate() {
             writeln!(
                 file,
-                "{index},{},{},{},{},{}",
-                row.rays, row.count_ns, row.merge_ns, row.insert_ns, row.publish_ns
+                "{index},{},{},{},{},{},{},{},{}",
+                row.rays,
+                row.make_ns,
+                row.count_ns,
+                row.merge_ns,
+                row.insert_ns,
+                row.publish_ns,
+                row.ready_to_map_ns,
+                u8::from(row.late)
             )
             .unwrap();
         }
@@ -206,36 +307,46 @@ fn main() {
     let timed = &rows[args.warm_up..];
     let rays: usize = timed.iter().map(|row| row.rays).sum();
     println!(
-        "engine {:?}, {} threads, {} scans timed after {} to warm up, {} rays a scan, voxel {} m",
+        "engine {:?}, {} threads, {} scans timed after {} to warm up, {} rays a scan, voxel {} m, {}",
         args.engine,
         args.threads,
         timed.len(),
         args.warm_up,
         rays / timed.len(),
-        args.voxel
+        args.voxel,
+        if args.pace_hz > 0.0 {
+            format!("handed over at {} Hz", args.pace_hz)
+        } else {
+            "handed over as fast as they are made".to_string()
+        }
     );
-    println!("part              median      p95      p99     most   (ms a scan)");
+    println!("part                 median      p95      p99     most   (ms a scan)");
     let line = |name: &str, value: fn(&Row) -> u64| {
         let mut values: Vec<u64> = timed.iter().map(value).collect();
         values.sort_unstable();
         let at = |share: f64| values[((values.len() - 1) as f64 * share).round() as usize];
         let ms = |ns: u64| ns as f64 / 1e6;
         println!(
-            "{name:14} {:9.3} {:8.3} {:8.3} {:8.3}",
+            "{name:17} {:9.3} {:8.3} {:8.3} {:8.3}",
             ms(at(0.5)),
             ms(at(0.95)),
             ms(at(0.99)),
             ms(values[values.len() - 1])
         );
     };
+    line("make", |row| row.make_ns);
     line("count", |row| row.count_ns);
     line("merge", |row| row.merge_ns);
-    line("insert", |row| row.insert_ns);
+    if args.engine != Engine::Pipeline {
+        line("insert", |row| row.insert_ns);
+    }
     line("publish", |row| row.publish_ns);
-    line("insert+publish", |row| row.insert_ns + row.publish_ns);
+    line("in the map after", |row| row.ready_to_map_ns);
     println!(
-        "all {} scans in {wall_s:.2} s, the making of the scans included",
-        rows.len()
+        "end to end: {:.3} ms a scan over all {} scans ({wall_s:.2} s), {} handed over late",
+        wall_s * 1e3 / rows.len() as f64,
+        rows.len(),
+        rows.iter().filter(|row| row.late).count()
     );
 
     let (cells, digest) = map_digest(&reader);

@@ -150,14 +150,7 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
         while self.scan.len() < threads {
             self.scan.push(ScanAccumulator::new());
         }
-        let ray = RayLimits {
-            geometry: self.geometry,
-            range: self.range,
-            cell_cap: self.cell_cap,
-            metric_length: self.model.needs_metric_length(),
-            free_range: self.free_range,
-            free_only,
-        };
+        let ray = self.ray_limits(free_only);
         // The pool's workers share the hits, copied once here when the caller lent a slice.
         #[cfg(feature = "pipefitter")]
         let pooled = (threads > 1 && self.scan_engine == ScanEngine::Pool).then(|| {
@@ -222,44 +215,69 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
                     }
                 });
             }
-            let merging = std::time::Instant::now();
-            self.scan_timing.count_ns += (merging - counting).as_nanos() as u64;
-            // Slices go into the map in ray order. After a failed ray, as in the per-ray
-            // path, nothing later is applied.
-            let counted = parts.len();
-            let mut failure = None;
-            let mut merged = 0;
-            for (part, error) in parts {
-                add_ray_counts(&mut stats, part);
-                merged += 1;
-                if error.is_some() {
-                    failure = error;
-                    break;
-                }
-            }
-            let (scans, skipped) = self.scan.split_at_mut(merged);
-            for scan in &mut skipped[..counted - merged] {
-                scan.discard();
-            }
-            self.scan_timing.blocks += scans.iter().map(|s| s.keys.len() as u64).sum::<u64>();
-            let (over_capacity, voxels) = merge_scans(
-                scans,
-                &mut self.store,
-                &mut self.dirty,
-                &self.model,
-                threads,
-                &mut stats,
-            );
-            self.scan_timing.voxels += voxels;
-            self.scan_timing.merge_ns += merging.elapsed().as_nanos() as u64;
-            if over_capacity {
-                return Err(LiveError::PartialUpdate { stats });
-            }
-            if let Some(err) = failure {
-                return Err(attach_stats(err, stats));
-            }
+            self.scan_timing.count_ns += counting.elapsed().as_nanos() as u64;
+            self.merge_counted(parts, threads, &mut stats)?;
         }
         Ok(stats)
+    }
+
+    /// What `accumulate` checks for this writer's rays.
+    pub(super) fn ray_limits(&self, free_only: bool) -> RayLimits {
+        RayLimits {
+            geometry: self.geometry,
+            range: self.range,
+            cell_cap: self.cell_cap,
+            metric_length: self.model.needs_metric_length(),
+            free_range: self.free_range,
+            free_only,
+        }
+    }
+
+    /// Adds the counted slices `self.scan[..parts.len()]` to the map, with what each
+    /// slice's `accumulate` returned in `parts`, and the counters to `stats`. An error
+    /// carries `stats` as far as it got.
+    pub(super) fn merge_counted(
+        &mut self,
+        parts: Vec<(BatchStats, Option<LiveError>)>,
+        threads: usize,
+        stats: &mut BatchStats,
+    ) -> Result<(), LiveError> {
+        let merging = std::time::Instant::now();
+        // Slices go into the map in ray order. After a failed ray, as in the per-ray
+        // path, nothing later is applied.
+        let counted = parts.len();
+        let mut failure = None;
+        let mut merged = 0;
+        for (part, error) in parts {
+            add_ray_counts(stats, part);
+            merged += 1;
+            if error.is_some() {
+                failure = error;
+                break;
+            }
+        }
+        let (scans, skipped) = self.scan.split_at_mut(merged);
+        for scan in &mut skipped[..counted - merged] {
+            scan.discard();
+        }
+        self.scan_timing.blocks += scans.iter().map(|s| s.keys.len() as u64).sum::<u64>();
+        let (over_capacity, voxels) = merge_scans(
+            scans,
+            &mut self.store,
+            &mut self.dirty,
+            &self.model,
+            threads,
+            stats,
+        );
+        self.scan_timing.voxels += voxels;
+        self.scan_timing.merge_ns += merging.elapsed().as_nanos() as u64;
+        if over_capacity {
+            return Err(LiveError::PartialUpdate { stats: *stats });
+        }
+        if let Some(err) = failure {
+            return Err(attach_stats(err, *stats));
+        }
+        Ok(())
     }
 
     /// Timing of the last `insert_scan_from_source` call; zero after a fallback call.
@@ -474,7 +492,7 @@ impl<const SIDE: usize> ScanAccumulator<SIDE> {
     }
 
     /// Drops the counts without applying them.
-    fn discard(&mut self) {
+    pub(super) fn discard(&mut self) {
         for index in 0..self.keys.len() {
             self.counts[index * Self::CELLS..(index + 1) * Self::CELLS].fill([0; 2]);
         }
@@ -648,6 +666,8 @@ mod tests {
     use crate::live::{
         RaySceneConfig, SceneReader, VoteDecay, VoteModel, Votes, VoxelKey, open_ray_scene,
     };
+    #[cfg(feature = "pipefitter")]
+    use crate::live::{Scan, ScanPipeline, ScanPipelineOptions, SubmitError};
 
     struct Lcg(u64);
 
@@ -720,6 +740,9 @@ mod tests {
         // The same, the hits handed over in an `Arc`.
         #[cfg(feature = "pipefitter")]
         PoolShared(usize),
+        // The scans handed to a `ScanPipeline`, which also publishes.
+        #[cfg(feature = "pipefitter")]
+        Pipeline(usize),
     }
 
     // The scan path on every engine this build has.
@@ -730,6 +753,8 @@ mod tests {
             Path::Pool(threads),
             #[cfg(feature = "pipefitter")]
             Path::PoolShared(threads),
+            #[cfg(feature = "pipefitter")]
+            Path::Pipeline(threads),
         ];
         paths.to_vec()
     }
@@ -745,6 +770,20 @@ mod tests {
         #[cfg(feature = "pipefitter")]
         if matches!(path, Path::Pool(_) | Path::PoolShared(_)) {
             writer.set_scan_engine(ScanEngine::Pool);
+        }
+        #[cfg(feature = "pipefitter")]
+        if let Path::Pipeline(threads) = path {
+            let mut pipeline = ScanPipeline::start(writer, ScanPipelineOptions::threads(threads));
+            for (source, hits) in scans() {
+                pipeline.submit(Scan::returns(source, hits)).unwrap();
+            }
+            let finished = pipeline.finish();
+            assert_eq!(finished.failure, None);
+            let stats = finished
+                .reports
+                .into_iter()
+                .map(|report| report.result.unwrap());
+            return (reader, stats.collect());
         }
         let mut stats = Vec::new();
         for (source, hits) in scans() {
@@ -764,6 +803,8 @@ mod tests {
                     writer.insert_scan_shared(source, &std::sync::Arc::from(hits), threads),
                     Some(threads),
                 ),
+                #[cfg(feature = "pipefitter")]
+                Path::Pipeline(_) => unreachable!("returned above"),
             };
             stats.push(scan.unwrap());
             match threads {
@@ -949,6 +990,123 @@ mod tests {
         let scoped = scene(ScanEngine::Scoped);
         assert_eq!(scoped.1.accepted, hits.len() as u64);
         assert_eq!(scene(ScanEngine::Pool), scoped);
+
+        // The pipeline sends the scan as two batches, and reports it once.
+        let geometry = VoxelGeometry::new([0.0; 3], 0.25).unwrap();
+        let (writer, reader) =
+            open_ray_scene(geometry, &RaySceneConfig::default(), VoteModel::default()).unwrap();
+        let mut pipeline = ScanPipeline::start(writer, ScanPipelineOptions::threads(3));
+        assert_eq!(pipeline.submit(Scan::returns(source, hits)).unwrap(), 0);
+        let report = pipeline.report().unwrap();
+        assert_eq!(pipeline.report(), None);
+        let finished = pipeline.finish();
+        assert_eq!((finished.failure, finished.reports.len()), (None, 0));
+        assert_eq!((cells(&reader), report.result.unwrap()), scoped);
+    }
+
+    // What a pipeline is told to do beyond scans of returns: rays without a return, a
+    // scan without rays, and a publication only after every second scan.
+    #[cfg(feature = "pipefitter")]
+    #[test]
+    fn the_pipeline_matches_the_writers_own_calls_for_every_kind_of_scan() {
+        let geometry = VoxelGeometry::new([0.1, -0.2, 0.05], 0.25).unwrap();
+        let config = RaySceneConfig {
+            free_range: Some(6.0),
+            ..RaySceneConfig::default()
+        };
+        // Each scan's first 400 rays are taken as rays without a return.
+        let own = {
+            let (mut writer, reader) =
+                open_ray_scene(geometry, &config, VoteModel::default()).unwrap();
+            let mut stats = Vec::new();
+            for (index, (source, hits)) in scans().into_iter().enumerate() {
+                let (free, hits) = hits.split_at(400);
+                stats.push(writer.insert_scan_from_source_threads(source, hits, 3));
+                stats.push(writer.insert_free_scan_from_source_threads(source, free, 3));
+                stats.push(writer.insert_scan_from_source_threads(source, &[], 3));
+                if index % 2 == 1 {
+                    writer.publish_threads(3).unwrap();
+                }
+            }
+            (cells(&reader), stats, reader.generation())
+        };
+        let (writer, reader) = open_ray_scene(geometry, &config, VoteModel::default()).unwrap();
+        let options = ScanPipelineOptions {
+            publish_every: 6,
+            ..ScanPipelineOptions::threads(3)
+        };
+        let mut pipeline = ScanPipeline::start(writer, options);
+        let mut reports = Vec::new();
+        let mut handed_over = 0;
+        for (source, hits) in scans() {
+            let (free, hits) = hits.split_at(400);
+            for scan in [
+                Scan::returns(source, hits),
+                Scan::no_returns(source, free),
+                Scan::returns(source, Vec::new()),
+            ] {
+                // Without waiting: a scan handed back is offered again after a report.
+                let mut offered = scan;
+                loop {
+                    match pipeline.try_submit(offered) {
+                        Ok(number) => {
+                            assert_eq!(number, handed_over);
+                            handed_over += 1;
+                            break;
+                        }
+                        Err(SubmitError::Full(scan)) => {
+                            reports.extend(pipeline.report());
+                            offered = scan;
+                        }
+                        Err(SubmitError::Stopped(_)) => panic!("the pipeline stopped"),
+                    }
+                }
+            }
+        }
+        let finished = pipeline.finish();
+        assert_eq!(finished.failure, None);
+        reports.extend(finished.reports);
+        assert_eq!(reports.len(), 15);
+        for (index, report) in reports.iter().enumerate() {
+            assert_eq!(report.scan, index as u64);
+            // A publication after every sixth scan: after each second source.
+            assert_eq!(report.published.is_some(), index % 6 == 5, "scan {index}");
+        }
+        let stats: Vec<_> = reports.into_iter().map(|report| report.result).collect();
+        assert_eq!((cells(&reader), stats, reader.generation()), own);
+        // The writer comes back and works on.
+        let mut writer = finished.writer;
+        writer
+            .insert_scan_from_source_threads([0.0; 3], &[[1.0, 1.0, 1.0]], 1)
+            .unwrap();
+        writer.publish().unwrap();
+        assert!(reader.generation() > own.2);
+    }
+
+    // A pipeline that may hold no scan hands every scan back, the same one.
+    #[cfg(feature = "pipefitter")]
+    #[test]
+    fn a_full_pipeline_hands_the_scan_back() {
+        let geometry = VoxelGeometry::new([0.0; 3], 0.25).unwrap();
+        let (writer, reader) =
+            open_ray_scene(geometry, &RaySceneConfig::default(), VoteModel::default()).unwrap();
+        let options = ScanPipelineOptions {
+            max_in_flight: 0,
+            ..ScanPipelineOptions::threads(2)
+        };
+        let mut pipeline = ScanPipeline::start(writer, options);
+        let scan = Scan::returns([0.0; 3], vec![[1.0, 2.0, 3.0]]);
+        let ends = std::sync::Arc::clone(&scan.ends);
+        match pipeline.try_submit(scan) {
+            Err(SubmitError::Full(back)) => assert!(std::sync::Arc::ptr_eq(&back.ends, &ends)),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!((pipeline.refused(), pipeline.in_flight()), (1, 0));
+        assert_eq!(pipeline.try_report(), None);
+        let finished = pipeline.finish();
+        assert_eq!((finished.failure, finished.reports.len()), (None, 0));
+        assert_eq!(finished.writer.observed_cells(), 0);
+        assert!(cells(&reader).is_empty());
     }
 
     #[test]
