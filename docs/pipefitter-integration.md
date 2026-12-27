@@ -121,6 +121,7 @@ Findings for its maintainer. Each is marked *checked* once the integration has r
 4. **The dependency set is heavy for a small user** (*checked*): `serde`, `serde_json` and a procedural-macro crate come with every use.
 5. **The sender for ordered work cannot refuse, only wait** (*checked in the source of 0.1.0*: `EpochSender` has `send`, `send_with_seq` and `close_epoch`, and `send` waits when the window of open epochs is full). A sensor thread that must never wait therefore needs its own count of what is in flight. `ScanPipeline` keeps one. A `try_send`, or a way to ask whether `send` would wait, would remove it.
 6. **A stage's state does not survive a failure** (*read in the documentation of `Node::cleanup`*: after an abort or a failure the states are dropped without `cleanup`). A map that took a flight to build must not be lost because a worker failed. So the writer is not the state of the `merge` stage: it sits beside the pipeline behind a lock that nothing contends for, and `finish` hands it back on every path. A test makes the stage panic and gets the writer back that way. The documentation of `ordered_node` says `join` can return its state after a clean end; that was not tried, because it does not cover a failure.
+7. **Two limits are measured by the clock on the wall, and one of them cannot be set** (the first *shown with a probe*, the second *read in the source*). `Pipefitter::start` waits 10 s for its first workers and fails with "initial workers were not ready before startup completed" when they have not reported by then. The 10 s is written into the code. A process that is frozen for longer than that in the middle of a start (a stop signal, a debugger, the freezer that containers and job queues use) gets that error from a start that had nothing wrong with it, because the clock runs on while the process does not. A probe showed it: a pipeline of 1,500 workers, frozen for 12 s five times, failed twice with exactly that message, both times when the freeze fell inside the start. The probe gave the workers the lowest priority, so that the starting thread woke first. The watch for stuck memory budgets is built the same way (10 s unless set with `budget_deadlock_timeout`): it reads "nothing has moved for 10 s" from two looks at the clock. A freeze between two looks, at a moment when a sender waits and no worker is busy, would read as a deadlock. That second case was not seen: four freezes of a probe with a slow reader gave no error. Looking once more after the limit has passed, before failing, would close both. Until then the crate does this: `ScanPool` counts the scan on scoped threads when it cannot start, `ScanPipeline::start` hands the writer back, and the file run reports the error and writes no file.
 
 ## Order of the work
 
@@ -136,17 +137,45 @@ Each step is a small commit that builds and passes the tests (69 unit tests and 
 
 ## Results
 
-Every figure here says where it was measured and whether it has been repeated. The desktop's memory was found unsound under load on 25 and 26 Dec, was set to a lower speed at a restart on 26 Dec at 16:27, and is being tested again. Until that test reports no wrong words, results from the desktop that depend on exact values are *preliminary*. The second machine was not reachable on 26 Dec.
+Every result here says where it was made and how often. Three words are used in one sense only:
+
+- *Made twice*: built from a clean copy of commit `951ac1f` on the desktop, after its restart on 26 Dec at 16:27, then run twice, and the two results compared.
+- *One core*: run on a single core of the desktop, because from about 19:30 that was all this work was allowed to use there.
+- *Second machine*: also run on the laptop.
+
+Why this matters: the desktop's memory failed a test on 25 and 26 Dec. At the restart it was set to a lower speed and then passed an hour-long test (no wrong word in 6,237 passes). One clean hour is good evidence, not proof. Only the earliest checks were run on a second machine; the list is at the end of this page.
+
+**The test suite.** At the start there were 69 unit tests and 1 integration test. Now there are 72 unit tests and 3 integration tests without the feature (written 72 + 2 + 1 below), and 83 + 2 + 1 with it. Made twice at `951ac1f`, when the feature had 81: without the feature all passed in both rounds; with it all passed in the first round and all but one in the second (see "One test failed once" below).
 
 ### File run
 
-**Built** (`5cbd6a6`): the engine switch (`voxelize_with_engine`, `--engine`), and the Pipefitter engine in `src/file_pipefitter.rs`.
+**Built** (`5cbd6a6`): the engine switch (`voxelize_with_engine`, `--engine`), and the Pipefitter engine in `src/file_pipefitter.rs`. The hand-made engine is the default.
 
-**Same grid** (desktop, preliminary): the test `both_engines_build_the_same_grid` compares the two engines' grids value for value, blocks read in sorted order, on 7 synthetic files (LAS and LAZ, point formats 0, 1, 3 and 6, from 0 to 120,000 points) at 3 voxel sizes, with and without counts, with and without a class filter. All equal. The test is shown to see order: with the points of each block fed in reverse (same points, other order) it fails at the first voxel.
+**Same grid, synthetic files** (second machine at `d390b4d`; made twice, with one failure, see below): the test `both_engines_build_the_same_grid` compares the two engines' grids value for value, blocks read in sorted order, on 7 synthetic files (LAS and LAZ, point formats 0, 1, 3 and 6, from 0 to 120,000 points) at 3 voxel sizes, with and without counts, with and without a class filter. All equal. The test is shown to see order: with the points of each block fed in reverse (same points, other order) it fails at the first voxel.
 
-**Same file contents** (desktop, preliminary): on the forest plot (36,971,082 points in, 10,281,181 voxels out at 0.05 m), `compare_las` finds the same header figures and the same set of point records between the tool before the change, the hand-made engine after it, and the Pipefitter engine. Two runs of the unchanged tool also hold the same set in a different order.
+**Same grid, the forest plot** (made twice): the same comparison on a real file of 36,971,082 points at 0.05 m. Both engines give 10,281,181 voxels, all identical, without counts and with them, in both rounds.
 
-**Where the time goes** (desktop, one run before the restart, to be repeated): the Pipefitter engine built the grid in 7.68 s. Its own report:
+**Same file contents** (made twice): the tool before the change gives a different file on every run. The points are the same; their order is not, because the grid is walked in an order that changes from run to run. So files are compared by their header figures and by their set of point records, with `compare_las`. On the forest plot at 0.05 m with counts (10,281,181 points) and at 0.25 m (670,508 points):
+
+- the unchanged tool run twice: different bytes, the same set of records;
+- the unchanged tool against the hand-made engine after the change, against the Pipefitter engine, and the two engines against each other: the same header figures and the same set of records, in both rounds;
+- each tool's file from the first round against its file from the second: the same set of records.
+
+So the output is not byte for byte the same from run to run, and never was. What is the same is every point in it. Writing the blocks in sorted order would make the bytes repeatable too; that would change the tool's output once, so it is a decision for the maintainer and has not been made.
+
+**One test failed once, and the cause is not proven.** In the second round of the made-twice checks, `both_engines_build_the_same_grid` failed. It did not find a difference between two grids. The Pipefitter engine returned an error before it had a grid to compare (the test stopped at the line that unwraps the engine's result). What the error said was lost: my script kept only a summary of each test run. The script now keeps the whole output.
+
+What is known about that run:
+
+- The job ran in a queue that freezes a job when the processor is too hot. It froze this job for about 10 s in the middle of that test run, and the machine was heavily loaded by other work at the time.
+- A Pipefitter pipeline that is frozen for more than 10 s while it starts fails, although nothing is wrong (finding 7 above, shown with a probe). The test starts 84 pipelines.
+- A freeze has to fall inside one of those short starts to do this, which is not likely by chance. So this is the only cause found, not a proven one.
+- The same test passed every other time it was run: in the first round, twice on the second machine, in every run of the suite in the working copy (the last four on one core), and alone on one core, where it also passed twice with a 12 s freeze put into it by hand.
+- The Pipefitter engine went through the forest plot 13 times in that job (4 in the grid test, 4 for the file comparisons, 5 in the timing series) without an error. The 8 runs that were compared gave the right points.
+
+Until the cause is certain, the Pipefitter engine stays off by default and the hand-made engine stays.
+
+**Where the time goes** (desktop, one run before the restart, not repeated since): the Pipefitter engine built the grid in 7.68 s. Its own report:
 
 | Thread | Working | Waiting |
 |---|---|---|
@@ -154,17 +183,17 @@ Every figure here says where it was measured and whether it has been repeated. T
 | `decode` stage, 1 worker | 1.47 s | 6.20 s waiting for input |
 | Grid thread (inserting) | 4.58 s | 3.10 s waiting for blocks |
 
-Reading and decompressing the LAZ file on one thread is the limit: that thread never waits, and both others wait for it. In the hand-made engine the same thread also decodes, so the new engine is faster by about the decode time and no more.
+Reading and decompressing the LAZ file on one thread is the limit: that thread never waits, and both others wait for it. In the hand-made engine the same thread also decodes, so the new engine can be faster by about the decode time and no more. A stage that decompresses LAZ blocks in parallel is the step that would lift the limit. It is not proposed in detail until a timing on a quiet machine confirms this picture.
 
-**Time and memory:** a first comparison was cut short by the restart after three rounds and is not quoted. It will be run again when the machine is quiet (`scripts/bench_file.py`).
+**Time and memory: not measured.** No comparison of throughput or peak memory can be reported. A first one was cut short by the restart. A second ran on 26 Dec from 19:07 while other work kept the desktop at a load of 37 to 82 on its 32 hardware threads and the queue froze the job ten times; those figures are kept apart, marked as not results, and none is quoted here. `scripts/bench_file.py` makes the comparison when the machine is quiet.
 
 ### Live run
 
-**Built:** the engine switch for the count burst (`ScanEngine`, `RaySceneWriter::set_scan_engine`) and the standing pool in `src/live/scan_pool.rs`. `Scoped` is today's code and stays the default. `Pool` keeps one Pipefitter stage of *n* workers alive between scans; each slice's accumulator travels to a worker and comes back. `insert_scan_shared` takes the hits in an `Arc`, so the pool does not have to copy them. Merge and publish are untouched.
+**Built, inside one scan:** the engine switch for the count burst (`ScanEngine`, `RaySceneWriter::set_scan_engine`) and the standing pool in `src/live/scan_pool.rs`. `Scoped` is today's code and stays the default. `Pool` keeps one Pipefitter stage of *n* workers alive between scans; each slice's accumulator travels to a worker and comes back. `insert_scan_shared` takes the hits in an `Arc`, so the pool does not have to copy them. Merge and publish are untouched.
 
-**Same scene** (desktop, preliminary):
+**Same scene, inside one scan** (made twice; the first four also on the second machine):
 
-- `scan_insertion_matches_per_ray_insertion` now runs every engine. Maps and statistics equal per-ray insertion for 4 configurations, 3 vote models and 1, 3 and 8 threads, on the scoped threads, on the pool with lent hits and on the pool with shared hits.
+- `scan_insertion_matches_per_ray_insertion` runs every engine. Maps and statistics equal per-ray insertion for 4 configurations, 3 vote models and 1, 3 and 8 threads, on the scoped threads, on the pool with lent hits and on the pool with shared hits.
 - `every_scan_engine_saves_the_same_map`: the file `live::persist::save` writes is the same bytes from every engine and from per-ray insertion. The time of saving in the header is the one field left out.
 - `a_writer_can_change_its_scan_engine_between_scans`: one writer goes through pool of 3, pool of 8, scoped, pool with one thread and pool of 2, and ends with the per-ray map.
 - `the_pool_counts_a_scan_of_more_than_one_batch`: a scan of 1,052,577 rays (two batches) gives the same map and statistics on both engines.
@@ -172,7 +201,7 @@ Reading and decompressing the LAZ file on one thread is the limit: that thread n
 
 **Built, scan after scan:** `ScanPipeline` in `src/live/scan_pipeline.rs`, with the feature. It takes a writer and gives it back at `finish`. A scan is handed over with `try_submit` (never waits; hands the scan back when the pipeline holds its limit) or `submit` (waits for room). A `count` stage of *n* workers counts the scan's slices. An ordered `merge` stage merges them in scan order with the writer's own merge code, publishes after every *k* scans and emits one report per scan: what the writer's own call would have returned, the publication, and the times. Scans of rays without a return and scans without rays are taken too. A writer with a chunk limit inserts ray by ray, so for it each scan goes to the `merge` stage whole.
 
-**Same scene, scan after scan** (desktop, preliminary):
+**Same scene, scan after scan** (made twice; not on the second machine):
 
 - The pipeline is one more engine in `scan_insertion_matches_per_ray_insertion` and in `every_scan_engine_saves_the_same_map`: the same map, statistics and saved bytes as per-ray insertion, for 1, 3 and 8 threads.
 - `the_pool_counts_a_scan_of_more_than_one_batch` also sends the 1,052,577-ray scan through the pipeline: two batches, one report, the same map.
@@ -181,7 +210,23 @@ Reading and decompressing the LAZ file on one thread is the limit: that thread n
 - `a_pipeline_that_fails_still_hands_the_writer_back`: a vote model made to panic stops the `merge` stage in the second scan. The next scan is handed back, `finish` names the stage that failed and returns the writer, and readers still see the map as published after the first scan.
 - Shown to see a difference: with one ray dropped from each slice, four tests fail; with a long scan reported after its first batch, the two-batch test fails.
 
-**Time per scan:** not measured yet. `examples/bench_scan_engines` and `scripts/bench_live.py` time every engine in turn (count, insert, the time from a scan being ready until it is in the published map, the wall time of a run a scan, peak memory) and check that every run ends with the same map. The order of the work changed here: the pool and the pipeline were built before the cost of making threads was measured, because no timing could be taken on the desktop. First its memory was being tested; since then other work has kept it loaded and hot. Whether the pool and the pipeline are kept is still decided by the figures.
+**A start that fails loses nothing** (one core, twice, with the whole suite: 72 + 2 + 1 tests without the feature, 83 + 2 + 1 with it; added after the made-twice checks because of finding 7):
+
+- `a_pool_that_cannot_start_leaves_the_scan_to_scoped_threads`: the pool is refused its start at the first and the fourth of the scans. Those scans are counted on scoped threads, `scan_pool_failures()` reports two failures and the reason, the pool starts at the next scan, and the map and statistics are the per-ray ones.
+- `a_pipeline_that_cannot_start_hands_the_writer_back`: `ScanPipeline::start` returns the writer with the reason. A second start with that writer works and ends with the per-ray map.
+- Before this change both were a panic, which in flight would have taken the map with it.
+
+**Same map in whole runs** (desktop, release build of `951ac1f`, once each, under load): the timing tool was run 20 times on a synthetic flight of whole scans, 5 times with each of the four ways (scoped threads, pool, pool with shared hits, pipeline), on 4 threads. Every run ended with the same map of 5,431,498 voxels, by count and by checksum. Six runs with scans of 8 rays ended with one map of 1,697,728 voxels. The times from these runs are not results.
+
+**Time per scan: not measured.** `examples/bench_scan_engines` and `scripts/bench_live.py` time every engine in turn (count, insert, the time from a scan being ready until it is in the published map, the wall time of a run a scan, peak memory) and check that every run ends with the same map. The order of the work changed here: the pool and the pipeline were built before the cost of making threads was measured, because no timing could be taken on the desktop. First its memory was being tested; since then other work has kept it loaded and hot. Whether the pool and the pipeline are kept is still decided by the figures.
+
+### What can be removed
+
+Nothing yet. The brief was to keep each hand-made path until the new one is shown to be at least as good. Sameness of output is shown above. Speed and memory are not measured, and finding 7 is open. So every hand-made path stays, and stays the default:
+
+- File run: the hand-made engine (`FileEngine::Threads`).
+- Live run, inside a scan: the scoped threads (`ScanEngine::Scoped`). Merge and publish were never moved, by design.
+- Live run, scan after scan: the writer's own calls. `ScanPipeline` is an addition beside them, not a replacement.
 
 ### Repeated on a second machine
 
@@ -192,5 +237,6 @@ The whole test suite at `d390b4d` (the file run's engines and the count pool), o
 1. That the unchanged tool gives a different file on each run (the same set of points in another order).
 2. `both_engines_build_the_same_grid` on the forest plot (`VOXELAZ_TEST_CLOUD`).
 3. The file comparison of the three tools on the forest plot.
-4. Every timing.
-5. The `ScanPipeline` tests (six, counting the two it shares with the other engines).
+4. Every timing. None has been taken on a quiet machine at all.
+5. The six tests that involve `ScanPipeline` (three of them shared with the other engines), and the two tests of a start that fails.
+6. The probe behind finding 7.
