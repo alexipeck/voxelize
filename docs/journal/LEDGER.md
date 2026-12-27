@@ -367,3 +367,10 @@ Continues the 19:53 entry above, in a new session that rebuilt its picture from 
 - **note**: At 02:53 the lead session put the laptop on hold: it had stopped suddenly twice that night, at 97 and 100 C. I stopped the laptop's job at 02:54 and started the desktop's watcher again as it was.
 - **test**: In that minute the laptop passed the suite without the feature once (72 + 2 + 1) and was part way through the suite with it. It reached 95 C during the first suite and 100 C just before it was stopped. Not counted as a repeat.
 - **note**: The release builds on the laptop took 4 s each, so its build cache under `/mnt/crucial/cargo-build` held earlier work: removing the target folder does not clear it. A later laptop run should clear that cache first if it is to count as a clean build.
+
+### 18:55 (27 Dec) · The timing watcher gave up with no round made
+`pipefitter` @ `cbd1442`
+
+- **test**: The desktop watcher waited from 02:53 to 18:54 and made none of the 16 rounds. In 32 looks, half an hour apart, the heat queue always held 3 to 12 other jobs. Load and temperature alone would have allowed a round at several looks (for example 08:04, 10:39, 13:14, 14:47, 16:20).
+- **note**: Started again at 18:55 with the same rules; it gives up at about 10:55 on 28 Dec. With the queue as busy as it has been, it is not expected to make a round unless the rule "nobody else in the queue" is changed.
+- **note**: Proposed to the lead session: drop that one rule. The queue runs one job at a time across all sessions, so jobs waiting in it use no processor. The round would wait its turn and then check, when it actually starts, that the load is under 8 and fewer than 3 threads are busy, as it already does. Not changed without their word.

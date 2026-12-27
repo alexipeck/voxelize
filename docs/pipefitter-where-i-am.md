@@ -34,7 +34,7 @@ How it was tested, all on the desktop unless said otherwise:
 
 ## Running now
 
-One job, the user unit `voxpf-timings` on the desktop. It waits for a quiet machine and makes 16 timing rounds, one at a time, through the heat queue. It was stopped at 02:52 on 27 Dec for a move to the laptop, then started again as it was at 02:53, when the laptop was put on hold. It now gives up at about 18:53 on 27 Dec. Rounds already marked `CLEAN` would not be made again; none was.
+One job, the user unit `voxpf-timings` on the desktop. It waits for a quiet machine and makes 16 timing rounds, one at a time, through the heat queue. It was stopped at 02:52 on 27 Dec for a move to the laptop, then started again as it was at 02:53, when the laptop was put on hold. It gave up at 18:54 on 27 Dec with no round made: the heat queue was never empty. Started again at 18:55 with the same rules; it gives up at about 10:55 on 28 Dec. See the ledger entry of 18:55 on 27 Dec for a proposed change to its rules.
 
 - Check it: `systemctl --user status voxpf-timings` and `cat ~/work/voxelize-pipefitter/timings-0caa6eb/STATUS.txt`.
 - Stop it: `systemctl --user stop voxpf-timings`.
