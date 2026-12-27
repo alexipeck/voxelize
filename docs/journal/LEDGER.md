@@ -346,3 +346,16 @@ Continuation of the 18:22 entry above.
 - **test** — One core, each twice: 72 + 2 + 1 tests without the feature, 83 + 2 + 1 with it, all passing. Clippy `-D warnings` and `cargo +1.95.0 check --all-targets` pass both ways; `cargo fmt --check` still reports only the 7 old places in `scan.rs`.
 - **note** — From the lead session at about 19:30: the desktop was overloaded and my checks job had held the heavy-work queue since 18:45. I stopped it at 19:33 and released the queue. Every timing it took is marked as taken under load and none is reported. From now: nothing heavier than one core outside the queue, and timings one round a call, only when the machine is quiet.
 - **decision** — No hand-made path is proposed for removal, and no Pipefitter engine becomes a default: speed and memory are unmeasured and finding 7 is open.
+
+### 21:07 · Checks repeated with the head's programs, the failed test chased, and a hand-over
+`session 5e96c460` · `pipefitter` @ `0caa6eb` · [transcript](transcripts/2026-12-26--5e96c460.jsonl)
+
+Continues the 19:53 entry above, in a new session that rebuilt its picture from the files.
+
+- **test**: Release programs of `0caa6eb`, clean clone, one core, each check twice. On the forest plot at 0.05 m and 0.25 m both file engines give the same set of records as the unchanged tool, as each other and as their own file of the other round. The four ways of the live run end with one map in 16 runs (5,431,498 voxels on whole scans, 1,697,728 on scans of 8 rays).
+- **test**: The whole unit-test program with the feature, one core, 20 runs, each stopped once for 10.1 s at a random moment: 83 of 83 passed every time.
+- **test**: Tried to repeat the one failure of `both_engines_build_the_same_grid`. 45 trials, each frozen once for 10.2 s in the test's first 5 s on a crowded core: no failure. One whole run frozen 45 times: passed.
+- **claim**: The frozen start stays the only cause found, and it is now less likely than the 19:53 entry says. The wait inside a start is 0.2 % of the test on idle cores and about a quarter of its first 8 s on a crowded core, yet no aimed freeze made it fail.
+- **verdict → I was wrong**: The 19:53 entry counts four freezes of a probe with a slow reader as evidence about Pipefitter's budget deadlock watch. That probe had no budget, and the watch is made only for a pipeline with a budget, a pool or a cache. So it tested nothing. For the same reason the watch cannot touch Voxelize.
+- **note**: Still no timing on a quiet machine. A watcher now makes the 16 rounds one at a time when the desktop is quiet. It has not completed one yet.
+- **change**: `docs/pipefitter-where-i-am.md`, a hand-over note for the next session.
