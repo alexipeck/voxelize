@@ -359,3 +359,11 @@ Continues the 19:53 entry above, in a new session that rebuilt its picture from 
 - **verdict → I was wrong**: The 19:53 entry counts four freezes of a probe with a slow reader as evidence about Pipefitter's budget deadlock watch. That probe had no budget, and the watch is made only for a pipeline with a budget, a pool or a cache. So it tested nothing. For the same reason the watch cannot touch Voxelize.
 - **note**: Still no timing on a quiet machine. A watcher now makes the 16 rounds one at a time when the desktop is quiet. It has not completed one yet.
 - **change**: `docs/pipefitter-where-i-am.md`, a hand-over note for the next session.
+
+### 02:55 (27 Dec) · A start on the laptop, stopped at once
+`pipefitter` @ `decc1f6`
+
+- **note**: The lead session cleared the laptop for the second-machine repeat and for the timings at 02:52. I wrote scripts for it, copied the forest plot to its scratch drive (checksum matched the desktop's copy), stopped the desktop's timing watcher and started the laptop's run through its queue at 02:53.
+- **note**: At 02:53 the lead session put the laptop on hold: it had stopped suddenly twice that night, at 97 and 100 C. I stopped the laptop's job at 02:54 and started the desktop's watcher again as it was.
+- **test**: In that minute the laptop passed the suite without the feature once (72 + 2 + 1) and was part way through the suite with it. It reached 95 C during the first suite and 100 C just before it was stopped. Not counted as a repeat.
+- **note**: The release builds on the laptop took 4 s each, so its build cache under `/mnt/crucial/cargo-build` held earlier work: removing the target folder does not clear it. A later laptop run should clear that cache first if it is to count as a clean build.

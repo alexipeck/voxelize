@@ -257,7 +257,7 @@ Nothing yet. The brief was to keep each hand-made path until the new one is show
 
 ### Repeated on a second machine
 
-The whole test suite at `d390b4d` (the file run's engines and the count pool), on the laptop, twice: 72 + 2 + 1 tests without the feature and 78 + 2 + 1 with it, all passing both times. That covers `both_engines_build_the_same_grid` on the synthetic files and the count pool's four "same scene" tests. The laptop has been out of use since (it ran hot), so nothing later is repeated there.
+The whole test suite at `d390b4d` (the file run's engines and the count pool), on the laptop, twice: 72 + 2 + 1 tests without the feature and 78 + 2 + 1 with it, all passing both times. That covers `both_engines_build_the_same_grid` on the synthetic files and the count pool's four "same scene" tests. The laptop has been out of use since (it ran hot), so nothing later is repeated there. A repeat at `decc1f6` was started on 27 Dec at 02:53 and stopped after a minute, when the laptop was put on hold for stopping suddenly at 97 to 100 C. It had passed the default-build suite once (72 + 2 + 1) and was part way through the suite with the feature. That is not counted as a repeat.
 
 ### Not yet repeated on a second machine
 

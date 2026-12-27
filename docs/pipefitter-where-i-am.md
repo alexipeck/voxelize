@@ -34,7 +34,7 @@ How it was tested, all on the desktop unless said otherwise:
 
 ## Running now
 
-One job, the user unit `voxpf-timings` on the desktop. It waits for a quiet machine and makes 16 timing rounds, one at a time, through the heat queue. It gives up at about 12:40 on 27 Dec.
+One job, the user unit `voxpf-timings` on the desktop. It waits for a quiet machine and makes 16 timing rounds, one at a time, through the heat queue. It was stopped at 02:52 on 27 Dec for a move to the laptop, then started again as it was at 02:53, when the laptop was put on hold. It now gives up at about 18:53 on 27 Dec. Rounds already marked `CLEAN` would not be made again; none was.
 
 - Check it: `systemctl --user status voxpf-timings` and `cat ~/work/voxelize-pipefitter/timings-0caa6eb/STATUS.txt`.
 - Stop it: `systemctl --user stop voxpf-timings`.
@@ -50,7 +50,7 @@ The run folder `~/work/voxelize-pipefitter` has its own `README.md`, which says 
 3. Put the figures in `docs/pipefitter-integration.md`: the table under "Timings", and the two entries marked "not measured". Report a slower result as plainly as a faster one.
 4. From those figures, say which hand-made paths could be removed, under "What can be removed". Remove nothing without the owner's word.
 5. If the failed test fails again, keep its whole output and read the message first.
-6. Repeat the deciding checks on a second machine when one is allowed. The list is at the end of `docs/pipefitter-integration.md`.
+6. Repeat the deciding checks on a second machine when one is allowed. The list is at the end of `docs/pipefitter-integration.md`. On 27 Dec at 02:53 this was started on the laptop and stopped after a minute: the laptop is on hold, because it stopped suddenly twice that night at 97 to 100 C. During the minute it reached 95 to 100 C. Nothing from it counts as a result. The scripts for the laptop are ready in `~/work/voxelize-pipefitter/laptop/` (`lappy-run.py`, `lappy-checks.sh`, a copy of `timing-round.sh`); the forest plot is copied to the laptop's scratch drive. Start them only when the laptop is cleared.
 7. Write the final report for the owner.
 
 ## Open questions for the owner
