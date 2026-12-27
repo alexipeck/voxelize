@@ -42,7 +42,8 @@ pub use ray::{RayObservation, RaySceneWriter, open_ray_scene};
 pub use scan::{CountedRayModel, SCAN_BATCH_RAYS, ScanEngine, ScanTiming};
 #[cfg(feature = "pipefitter")]
 pub use scan_pipeline::{
-    FinishedScans, Scan, ScanKind, ScanPipeline, ScanPipelineOptions, ScanReport, SubmitError,
+    FinishedScans, Scan, ScanKind, ScanPipeline, ScanPipelineOptions, ScanReport, StartFailed,
+    SubmitError,
 };
 pub use stats::{BatchStats, InsertStats, PublishStats, SceneMemoryStats};
 pub use votes::{BlockedRule, VoteDecay, VoteModel, Votes};

@@ -35,6 +35,9 @@ pub struct RaySceneWriter<M: RayUpdateModel, const SIDE: usize = 16> {
     // The standing workers of `ScanEngine::Pool`, once a scan has used them.
     #[cfg(feature = "pipefitter")]
     pub(super) scan_pool: Option<super::scan_pool::ScanPool<SIDE>>,
+    // Why the pool last failed to start, and how often it has.
+    #[cfg(feature = "pipefitter")]
+    pub(super) scan_pool_failure: (u64, Option<String>),
 }
 
 impl<M: RayUpdateModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
@@ -63,6 +66,8 @@ impl<M: RayUpdateModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
             scan_engine: ScanEngine::default(),
             #[cfg(feature = "pipefitter")]
             scan_pool: None,
+            #[cfg(feature = "pipefitter")]
+            scan_pool_failure: (0, None),
         };
         Ok((writer, reader))
     }

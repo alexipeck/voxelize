@@ -51,9 +51,13 @@ struct Inner<const SIDE: usize> {
 }
 
 impl<const SIDE: usize> ScanPool<SIDE> {
-    /// Starts `workers` counting threads. Like a thread that cannot be spawned in the
-    /// scoped path, a pool that cannot start is a panic.
-    pub(crate) fn start(workers: usize) -> Self {
+    /// Starts `workers` counting threads, or says why it could not. Pipefitter gives a
+    /// start 10 s by the clock, so a process frozen that long in the middle of one gets
+    /// an error here although nothing is wrong.
+    pub(crate) fn start(workers: usize) -> Result<Self, String> {
+        if start_refused() {
+            return Err("refused by a test".to_string());
+        }
         let mut builder = PipelineGraphBuilder::<CountJob<SIDE>, String>::new();
         builder.fixed_mode();
         let input = builder.input();
@@ -81,15 +85,15 @@ impl<const SIDE: usize> ScanPool<SIDE> {
             pipefitter::PipefitterConfig::default(),
             builder.finish(output),
         )
-        .unwrap_or_else(|error| panic!("the scan pool could not start: {error}"));
-        Self {
+        .map_err(|error| error.to_string())?;
+        Ok(Self {
             inner: Mutex::new(Inner {
                 sender: pipeline.sender(),
                 receiver: pipeline.receiver(),
                 pipeline: Some(pipeline),
             }),
             workers,
-        }
+        })
     }
 
     pub(crate) fn workers(&self) -> usize {
@@ -167,4 +171,18 @@ impl<const SIDE: usize> Drop for ScanPool<SIDE> {
             let _ = pipeline.join();
         }
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Set by a test to make the next pool or pipeline started on its thread fail.
+    pub(crate) static REFUSE_NEXT_START: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether a test asked for this start to fail. Never outside tests.
+pub(crate) fn start_refused() -> bool {
+    #[cfg(test)]
+    return REFUSE_NEXT_START.replace(false);
+    #[cfg(not(test))]
+    false
 }

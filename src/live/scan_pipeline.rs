@@ -131,6 +131,19 @@ pub struct FinishedScans<M: CountedRayModel, const SIDE: usize = 16> {
     pub failure: Option<String>,
 }
 
+/// A pipeline that could not start. The writer comes back as it was given. It is
+/// returned in a box because a writer is large.
+pub struct StartFailed<M: CountedRayModel, const SIDE: usize = 16> {
+    pub writer: RaySceneWriter<M, SIDE>,
+    pub reason: String,
+}
+
+impl<M: CountedRayModel, const SIDE: usize> std::fmt::Debug for StartFailed<M, SIDE> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the scan pipeline could not start: {}", self.reason)
+    }
+}
+
 // What the merge stage must know about the batch an item belongs to.
 #[derive(Clone, Copy)]
 struct Header {
@@ -379,9 +392,20 @@ where
     M: CountedRayModel + Send + 'static,
     M::Cell: Send + Sync + 'static,
 {
-    /// Starts the stages around `writer`. Thread counts of 0 are taken as 1. Like a
-    /// scoped thread that cannot be spawned, a pipeline that cannot start is a panic.
-    pub fn start(writer: RaySceneWriter<M, SIDE>, options: ScanPipelineOptions) -> Self {
+    /// Starts the stages around `writer`. Thread counts of 0 are taken as 1. A pipeline
+    /// that cannot start hands the writer back. Pipefitter gives a start 10 s by the
+    /// clock, so a process frozen that long in the middle of one gets that error
+    /// although nothing is wrong; starting again then works.
+    pub fn start(
+        writer: RaySceneWriter<M, SIDE>,
+        options: ScanPipelineOptions,
+    ) -> Result<Self, Box<StartFailed<M, SIDE>>> {
+        if super::scan_pool::start_refused() {
+            return Err(Box::new(StartFailed {
+                writer,
+                reason: "refused by a test".to_string(),
+            }));
+        }
         let options = ScanPipelineOptions {
             count_threads: options.count_threads.max(1),
             merge_threads: options.merge_threads.max(1),
@@ -450,12 +474,28 @@ where
         )
         .fixed_threads(1);
         let reports = builder.add_node(counted, merge);
-        let pipeline = Pipeline::start(PipefitterConfig::default(), builder.finish(reports))
-            .unwrap_or_else(|error| panic!("the scan pipeline could not start: {error}"));
-        let sender = pipeline
-            .epoch_sender()
-            .unwrap_or_else(|error| panic!("the scan pipeline has no sender: {error}"));
-        Self {
+        // The writer was moved in for the `merge` stage; a failed start takes it out again.
+        let failed = |reason: String| {
+            Box::new(StartFailed {
+                writer: lock(&writer)
+                    .take()
+                    .expect("the writer is in the pipeline until it has started"),
+                reason,
+            })
+        };
+        let pipeline = match Pipeline::start(PipefitterConfig::default(), builder.finish(reports)) {
+            Ok(pipeline) => pipeline,
+            Err(error) => return Err(failed(error.to_string())),
+        };
+        let sender = match pipeline.epoch_sender() {
+            Ok(sender) => sender,
+            Err(error) => {
+                pipeline.shutdown();
+                let _ = pipeline.join();
+                return Err(failed(error.to_string()));
+            }
+        };
+        Ok(Self {
             receiver: pipeline.epoch_receiver(),
             sender,
             pipeline: Some(pipeline),
@@ -470,7 +510,7 @@ where
             refused: 0,
             pending: VecDeque::new(),
             stopped: false,
-        }
+        })
     }
 
     /// Scans handed over and not yet merged.

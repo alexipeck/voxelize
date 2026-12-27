@@ -171,7 +171,9 @@ fn main() {
                 max_in_flight: args.in_flight,
                 ..ScanPipelineOptions::threads(args.threads)
             };
-            Sink::Pipeline(Box::new(ScanPipeline::start(writer, options)))
+            Sink::Pipeline(Box::new(
+                ScanPipeline::start(writer, options).expect("pipeline"),
+            ))
         }
         #[cfg(feature = "pipefitter")]
         Engine::Pool | Engine::PoolShared => {

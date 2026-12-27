@@ -29,6 +29,7 @@ pub enum ScanEngine {
     /// A standing Pipefitter pool kept by the writer, started at the first call that
     /// counts on more than one thread. Its workers cannot be lent anything, so a call
     /// that takes its hits as a slice copies them once; `insert_scan_shared` does not.
+    /// A call whose pool cannot start is counted on scoped threads (`scan_pool_failures`).
     #[cfg(feature = "pipefitter")]
     Pool,
 }
@@ -114,6 +115,16 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
         self.scan_engine
     }
 
+    /// How often `ScanEngine::Pool` could not start its workers, and why the last time.
+    /// Each such call was counted on scoped threads instead.
+    #[cfg(feature = "pipefitter")]
+    pub fn scan_pool_failures(&self) -> (u64, Option<&str>) {
+        (
+            self.scan_pool_failure.0,
+            self.scan_pool_failure.1.as_deref(),
+        )
+    }
+
     /// Rays from `source` to each of `ends` that met nothing: every voxel a ray crosses, its end's
     /// included, counts one free event and none a hit (a beam with no return, cleared to a set range).
     /// With a free range a longer ray is walked only that far. Scan path only: with `max_chunks` set
@@ -151,22 +162,31 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
             self.scan.push(ScanAccumulator::new());
         }
         let ray = self.ray_limits(free_only);
-        // The pool's workers share the hits, copied once here when the caller lent a slice.
         #[cfg(feature = "pipefitter")]
-        let pooled = (threads > 1 && self.scan_engine == ScanEngine::Pool).then(|| {
-            shared
-                .cloned()
-                .unwrap_or_else(|| std::sync::Arc::from(hits))
-        });
-        #[cfg(feature = "pipefitter")]
-        if pooled.is_some()
+        if threads > 1
+            && self.scan_engine == ScanEngine::Pool
             && self
                 .scan_pool
                 .as_ref()
                 .is_none_or(|pool| pool.workers() != threads)
         {
-            self.scan_pool = Some(super::scan_pool::ScanPool::start(threads));
+            // A pool that cannot start leaves this call to the scoped threads, which give
+            // the same map. The next call tries again.
+            self.scan_pool = match super::scan_pool::ScanPool::start(threads) {
+                Ok(pool) => Some(pool),
+                Err(reason) => {
+                    self.scan_pool_failure = (self.scan_pool_failure.0 + 1, Some(reason));
+                    None
+                }
+            };
         }
+        // The pool's workers share the hits, copied once here when the caller lent a slice.
+        #[cfg(feature = "pipefitter")]
+        let pooled = (threads > 1 && self.scan_pool.is_some()).then(|| {
+            shared
+                .cloned()
+                .unwrap_or_else(|| std::sync::Arc::from(hits))
+        });
         // Where the batch starts in `hits`, for the pool, which is given a range of them.
         #[cfg(feature = "pipefitter")]
         let mut batch_start = 0;
@@ -773,7 +793,8 @@ mod tests {
         }
         #[cfg(feature = "pipefitter")]
         if let Path::Pipeline(threads) = path {
-            let mut pipeline = ScanPipeline::start(writer, ScanPipelineOptions::threads(threads));
+            let mut pipeline =
+                ScanPipeline::start(writer, ScanPipelineOptions::threads(threads)).unwrap();
             for (source, hits) in scans() {
                 pipeline.submit(Scan::returns(source, hits)).unwrap();
             }
@@ -995,7 +1016,7 @@ mod tests {
         let geometry = VoxelGeometry::new([0.0; 3], 0.25).unwrap();
         let (writer, reader) =
             open_ray_scene(geometry, &RaySceneConfig::default(), VoteModel::default()).unwrap();
-        let mut pipeline = ScanPipeline::start(writer, ScanPipelineOptions::threads(3));
+        let mut pipeline = ScanPipeline::start(writer, ScanPipelineOptions::threads(3)).unwrap();
         assert_eq!(pipeline.submit(Scan::returns(source, hits)).unwrap(), 0);
         let report = pipeline.report().unwrap();
         assert_eq!(pipeline.report(), None);
@@ -1035,7 +1056,7 @@ mod tests {
             publish_every: 6,
             ..ScanPipelineOptions::threads(3)
         };
-        let mut pipeline = ScanPipeline::start(writer, options);
+        let mut pipeline = ScanPipeline::start(writer, options).unwrap();
         let mut reports = Vec::new();
         let mut handed_over = 0;
         for (source, hits) in scans() {
@@ -1133,7 +1154,7 @@ mod tests {
             fail: std::sync::Arc::clone(&fail),
         };
         let (writer, reader) = open_ray_scene(geometry, &config, model).unwrap();
-        let mut pipeline = ScanPipeline::start(writer, ScanPipelineOptions::threads(3));
+        let mut pipeline = ScanPipeline::start(writer, ScanPipelineOptions::threads(3)).unwrap();
         let mut scans = all
             .into_iter()
             .map(|(source, hits)| Scan::returns(source, hits));
@@ -1157,6 +1178,70 @@ mod tests {
         assert_eq!(cells(&reader), first);
     }
 
+    // A pool that cannot start does not stop the scan: scoped threads count it, the
+    // failure is counted, and the next scan starts the pool.
+    #[cfg(feature = "pipefitter")]
+    #[test]
+    fn a_pool_that_cannot_start_leaves_the_scan_to_scoped_threads() {
+        use crate::live::scan_pool::REFUSE_NEXT_START;
+        let config = RaySceneConfig::default();
+        let reference = run(&config, VoteModel::default(), Path::PerRay);
+        let geometry = VoxelGeometry::new([0.1, -0.2, 0.05], 0.25).unwrap();
+        let (mut writer, reader) = open_ray_scene(geometry, &config, VoteModel::default()).unwrap();
+        writer.set_scan_engine(ScanEngine::Pool);
+        let mut stats = Vec::new();
+        for (index, (source, hits)) in scans().into_iter().enumerate() {
+            // The first and the fourth scan find the pool unable to start.
+            let refused = index == 0 || index == 3;
+            // From the fourth scan the thread count changes, so the pool starts again.
+            REFUSE_NEXT_START.set(refused);
+            let threads = if index < 3 { 3 } else { 4 };
+            stats.push(
+                writer
+                    .insert_scan_from_source_threads(source, &hits, threads)
+                    .unwrap(),
+            );
+            writer.publish_threads(threads).unwrap();
+            assert!(
+                !REFUSE_NEXT_START.get(),
+                "scan {index} did not try to start the pool"
+            );
+            assert_eq!(writer.scan_pool.is_some(), !refused, "scan {index}");
+        }
+        assert_eq!(writer.scan_pool_failures(), (2, Some("refused by a test")));
+        assert_eq!((cells(&reader), stats), reference);
+    }
+
+    // A pipeline that cannot start hands the writer back, untouched and usable.
+    #[cfg(feature = "pipefitter")]
+    #[test]
+    fn a_pipeline_that_cannot_start_hands_the_writer_back() {
+        use crate::live::scan_pool::REFUSE_NEXT_START;
+        let config = RaySceneConfig::default();
+        let reference = run(&config, VoteModel::default(), Path::PerRay);
+        let geometry = VoxelGeometry::new([0.1, -0.2, 0.05], 0.25).unwrap();
+        let (writer, reader) = open_ray_scene(geometry, &config, VoteModel::default()).unwrap();
+        REFUSE_NEXT_START.set(true);
+        let Err(failed) = ScanPipeline::start(writer, ScanPipelineOptions::threads(3)) else {
+            panic!("the pipeline started although it was refused");
+        };
+        assert_eq!(failed.reason, "refused by a test");
+        // Starting again works, and the map is the one every other path gives.
+        let mut pipeline =
+            ScanPipeline::start(failed.writer, ScanPipelineOptions::threads(3)).unwrap();
+        for (source, hits) in scans() {
+            pipeline.submit(Scan::returns(source, hits)).unwrap();
+        }
+        let finished = pipeline.finish();
+        assert_eq!(finished.failure, None);
+        let stats: Vec<_> = finished
+            .reports
+            .into_iter()
+            .map(|report| report.result.unwrap())
+            .collect();
+        assert_eq!((cells(&reader), stats), reference);
+    }
+
     // A pipeline that may hold no scan hands every scan back, the same one.
     #[cfg(feature = "pipefitter")]
     #[test]
@@ -1168,7 +1253,7 @@ mod tests {
             max_in_flight: 0,
             ..ScanPipelineOptions::threads(2)
         };
-        let mut pipeline = ScanPipeline::start(writer, options);
+        let mut pipeline = ScanPipeline::start(writer, options).unwrap();
         let scan = Scan::returns([0.0; 3], vec![[1.0, 2.0, 3.0]]);
         let ends = std::sync::Arc::clone(&scan.ends);
         match pipeline.try_submit(scan) {
