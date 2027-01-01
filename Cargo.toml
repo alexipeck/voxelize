@@ -29,7 +29,13 @@ harness = false
 name = "live_publication"
 harness = false
 
+[features]
+# The live scene's scan threads on rayon's global pool, in place of threads made for each
+# scan. Off by default; the map is the same either way.
+rayon = ["dep:rayon"]
+
 [dependencies]
+rayon = { version = "1", optional = true }
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
 las = { version = "0.11.3", features = ["laz"] }

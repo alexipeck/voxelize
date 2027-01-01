@@ -8,6 +8,7 @@ use super::error::{ChangeHistoryLost, ChangesError, LiveError};
 use super::geometry::{ChunkKey, VoxelBounds, VoxelGeometry, VoxelKey, chunk_and_local};
 use super::stats::{PublishStats, SceneMemoryStats};
 
+#[derive(Clone)]
 struct JournalRecord {
     generation: u64,
     keys: Vec<ChunkKey>,
@@ -84,6 +85,25 @@ impl<Cell> PublishedIndex<Cell> {
                 max_keys: journal.max_keys,
             }),
         })
+    }
+
+    /// A copy frozen at the current publication. It shares the published chunks: each is
+    /// an `Arc` that a later publish replaces and never changes, so publishes into `self`
+    /// do not reach the copy.
+    pub(crate) fn frozen_copy(&self) -> Self {
+        let state = self.read();
+        Self {
+            inner: RwLock::new(PublishedState {
+                chunks: state.chunks.clone(),
+                generation: state.generation,
+                published_unix_ms: state.published_unix_ms,
+                published_at: state.published_at,
+                journal: state.journal.clone(),
+                journal_keys: state.journal_keys,
+                max_generations: state.max_generations,
+                max_keys: state.max_keys,
+            }),
+        }
     }
 
     fn read(&self) -> std::sync::RwLockReadGuard<'_, PublishedState<Cell>> {
@@ -332,6 +352,19 @@ impl<Cell> SceneReader<Cell> {
     /// Voxels along a chunk edge.
     pub fn chunk_side(&self) -> i64 {
         self.side
+    }
+
+    /// A reader of the map as it is published now, which later publishes do not change.
+    /// A slow reader, such as a path search that runs beside the writer, can hold one and
+    /// see a single generation from start to end. It is cheap to make: it copies the table
+    /// of shared chunk handles and the change journal, not the voxels. The chunks it holds
+    /// stay in memory until it is dropped.
+    pub fn frozen(&self) -> Self {
+        Self {
+            index: Arc::new(self.index.frozen_copy()),
+            geometry: self.geometry,
+            side: self.side,
+        }
     }
 }
 
