@@ -374,3 +374,17 @@ Continues the 19:53 entry above, in a new session that rebuilt its picture from 
 - **test**: The desktop watcher waited from 02:53 to 18:54 and made none of the 16 rounds. In 32 looks, half an hour apart, the heat queue always held 3 to 12 other jobs. Load and temperature alone would have allowed a round at several looks (for example 08:04, 10:39, 13:14, 14:47, 16:20).
 - **note**: Started again at 18:55 with the same rules; it gives up at about 10:55 on 28 Dec. With the queue as busy as it has been, it is not expected to make a round unless the rule "nobody else in the queue" is changed.
 - **note**: Proposed to the lead session: drop that one rule. The queue runs one job at a time across all sessions, so jobs waiting in it use no processor. The round would wait its turn and then check, when it actually starts, that the load is under 8 and fewer than 3 threads are busy, as it already does. Not changed without their word.
+
+## 2027-01-01
+
+### 02:40 · Two additions from the flight planner's copy of this crate, on `live` and merged here
+`live` @ `2741db3`, merged into `pipefitter`
+
+A flight planner in another repository had flown since November 2026 with a copy of this crate (branch `live` at `664fbbb`) that held three additions. The owner said on 1 Jan 2027 that they go into the library itself, with care because the crate is public.
+
+- **change** — `SceneReader::frozen`: a reader that stays at the publication it was made at. It shares the published chunks and copies no voxels. Taken as written, with a test added.
+- **change** — The cargo feature `rayon`, off by default: a scan is counted and merged on rayon's global pool in place of threads made for each call. In the copy this replaced the scoped threads outright and made rayon a dependency of every build. Here a build without the feature is unchanged.
+- **decision** — The third addition, a parallel-map helper on a Pipefitter pipeline, is not taken. It is no voxel function, it reads the planner's own environment variables, and it ends the process if its pipeline fails. It moved into the planner.
+- **test** — On `live`: 70 + 1 tests pass without the feature and with it. After the merge into `pipefitter`: 73 + 2 + 1 without features and with `rayon`, 84 + 2 + 1 with `pipefitter` and with both. Each run once, on the desktop.
+- **note** — `rayon` and `ScanEngine::Pool` both stand in for the scoped threads. With both built and the pool chosen, the pool counts and rayon merges. No timing compares them.
+- **note** — Nothing was published to crates.io, where 0.2.0 (the file tool, before the live scene) is still the newest.

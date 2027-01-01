@@ -217,6 +217,23 @@ impl<M: CountedRayModel, const SIDE: usize> RaySceneWriter<M, SIDE> {
             } else if threads == 1 {
                 parts.push(self.scan[0].accumulate(&ray, source, batch));
             } else {
+                // With the `rayon` feature the slices are counted on rayon's global pool, so
+                // no thread is made per batch. The slices and their order are the same.
+                #[cfg(feature = "rayon")]
+                {
+                    use rayon::prelude::*;
+                    let ray = &ray;
+                    let slices: Vec<&[[f64; 3]]> = batch.chunks(per_slice).collect();
+                    let count = slices.len().min(self.scan.len());
+                    parts.extend(
+                        self.scan[..count]
+                            .par_iter_mut()
+                            .zip(slices[..count].par_iter())
+                            .map(|(scan, slice)| scan.accumulate(ray, source, slice))
+                            .collect::<Vec<_>>(),
+                    );
+                }
+                #[cfg(not(feature = "rayon"))]
                 std::thread::scope(|scope| {
                     let handles: Vec<_> = self
                         .scan
@@ -615,6 +632,17 @@ fn merge_scans<M: CountedRayModel, const SIDE: usize>(
         } else {
             let per_part = groups.len().div_ceil(parts);
             let merge = &merge;
+            // With the `rayon` feature the parts are merged on rayon's global pool. Each
+            // part's chunks are its own, as on the scoped threads.
+            #[cfg(feature = "rayon")]
+            {
+                use rayon::prelude::*;
+                let merged: Vec<[u64; 4]> = groups.par_chunks_mut(per_part).map(merge).collect();
+                for part in merged {
+                    (0..4).for_each(|i| totals[i] += part[i]);
+                }
+            }
+            #[cfg(not(feature = "rayon"))]
             std::thread::scope(|scope| {
                 let handles: Vec<_> = groups
                     .chunks_mut(per_part)

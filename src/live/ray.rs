@@ -394,6 +394,49 @@ mod tests {
     }
 
     #[test]
+    fn a_frozen_reader_keeps_the_generation_it_was_made_at() {
+        let (mut writer, reader) = open_ray_scene(
+            geometry(),
+            &RaySceneConfig::default(),
+            LogOddsOccupancy::default(),
+        )
+        .unwrap();
+        let near = RayObservation {
+            source: [0.5, 0.5, 0.5],
+            hit: [3.5, 0.5, 0.5],
+        };
+        let far = RayObservation {
+            source: [40.5, 40.5, 40.5],
+            hit: [43.5, 40.5, 40.5],
+        };
+        let hit_key = VoxelKey { x: 3, y: 0, z: 0 };
+        let far_key = VoxelKey { x: 43, y: 40, z: 40 };
+        writer.insert_rays(&[near]).unwrap();
+        writer.publish().unwrap();
+
+        let frozen = reader.frozen();
+        let generation = frozen.generation();
+        let before: HashMap<VoxelKey, f32> = frozen.snapshot_all().iter().collect();
+        assert!(before.contains_key(&hit_key));
+
+        // The same ray again changes a chunk the frozen reader holds; the far ray adds one.
+        writer.insert_rays(&[near, far]).unwrap();
+        writer.publish().unwrap();
+
+        assert!(reader.generation() > generation);
+        assert!(reader.get_voxel_key(far_key).is_some());
+        assert_ne!(reader.get_voxel_key(hit_key), before.get(&hit_key).copied());
+
+        assert_eq!(frozen.generation(), generation);
+        assert_eq!(frozen.get_voxel_key(far_key), None);
+        let after: HashMap<VoxelKey, f32> = frozen.snapshot_all().iter().collect();
+        assert_eq!(after, before);
+        assert!(frozen.changes_since(generation).is_ok());
+        // A clone of a frozen reader is frozen at the same publication.
+        assert_eq!(frozen.clone().generation(), generation);
+    }
+
+    #[test]
     fn accepted_rays_match_an_independent_update() {
         let model = LogOddsOccupancy::new(0.85, -0.4, -4.0, 4.0).unwrap();
         let (mut writer, reader) =
